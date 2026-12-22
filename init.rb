@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+Redmine::Plugin.register :simple_checklists do
+  name 'Simple Checklists'
+  author 'Ihor Poliakov'
+  description 'Native Redmine 7.0+ Checklists PRO plugin with sections, drag & drop, progress sync, close guard, history, templates, filters, and REST API'
+  version '3.0.0'
+  url 'https://github.com/sarkan20/simple_checklists'
+  requires_redmine version_or_higher: '6.0.0'
+
+  settings default: {
+    'issue_done_ratio' => '0',
+    'block_issue_closing' => '0',
+    'save_log' => '1',
+    'shift_dates_with_issue' => '1',
+    'enforce_issue_due_date' => '0'
+  }, partial: 'settings/simple_checklists'
+
+  project_module :simple_checklists do
+    permission :view_checklists, { simple_checklists: [:index] }, read: true
+    permission :done_checklists, { simple_checklists: [:toggle, :change_status, :add_comment, :delete_comment, :upload_attachment, :delete_attachment] }
+    permission :edit_checklists, { simple_checklists: [:create, :update, :destroy, :reorder, :toggle, :change_status, :apply_template, :convert_to_subtask, :expand_to_subtasks, :add_comment, :delete_comment, :upload_attachment, :delete_attachment] }
+    permission :manage_checklist_templates, {
+      simple_checklist_templates: [:index, :new, :create, :edit, :update, :destroy],
+      simple_checklist_statuses: [:create, :update, :destroy, :update_bindings],
+      simple_checklist_project_settings: [:update],
+      simple_checklists: [:save_as_template]
+    }
+  end
+end
+
+# Redmine 6+/7+ PluginLoader already runs init.rb inside Rails.application.config.to_prepare
+Issue.include(SimpleChecklists::IssuePatch) unless Issue.included_modules.include?(SimpleChecklists::IssuePatch)
+IssueQuery.include(SimpleChecklists::IssueQueryPatch) unless IssueQuery.included_modules.include?(SimpleChecklists::IssueQueryPatch)
+IssuesHelper.prepend(SimpleChecklists::IssuesHelperPatch) unless IssuesHelper.ancestors.include?(SimpleChecklists::IssuesHelperPatch)
+ProjectsHelper.prepend(SimpleChecklists::ProjectsHelperPatch) unless ProjectsHelper.ancestors.include?(SimpleChecklists::ProjectsHelperPatch)
+QueriesHelper.prepend(SimpleChecklists::QueriesHelperPatch) unless QueriesHelper.ancestors.include?(SimpleChecklists::QueriesHelperPatch)
+Attachment.prepend(SimpleChecklists::AttachmentPatch) unless Attachment.ancestors.include?(SimpleChecklists::AttachmentPatch)
+Redmine::Helpers::Gantt.prepend(SimpleChecklists::GanttPatch) unless Redmine::Helpers::Gantt.ancestors.include?(SimpleChecklists::GanttPatch)
+Redmine::Search.map { |search| search.register :simple_checklist_items }
+SimpleChecklists::Hooks

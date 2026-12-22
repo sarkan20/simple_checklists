@@ -1,0 +1,203 @@
+<p>
+  <label for="settings_issue_done_ratio"><%= l(:label_simple_checklist_setting_done_ratio) %></label>
+  <%= hidden_field_tag 'settings[issue_done_ratio]', '0' %>
+  <%= check_box_tag 'settings[issue_done_ratio]', '1', @settings['issue_done_ratio'] == '1' %>
+  <em class="info"><%= l(:text_simple_checklist_setting_done_ratio_info) %></em>
+</p>
+
+<p>
+  <label for="settings_block_issue_closing"><%= l(:label_simple_checklist_setting_block_closing) %></label>
+  <%= select_tag 'settings[block_issue_closing]',
+                 options_for_select([
+                   [l(:label_simple_checklist_block_none), '0'],
+                   [l(:label_simple_checklist_block_all), '1'],
+                   [l(:label_simple_checklist_block_required), 'required']
+                 ], @settings['block_issue_closing'].to_s) %>
+  <em class="info"><%= l(:text_simple_checklist_setting_block_closing_info) %></em>
+</p>
+
+<p>
+  <label for="settings_save_log"><%= l(:label_simple_checklist_setting_save_log) %></label>
+  <%= hidden_field_tag 'settings[save_log]', '0' %>
+  <%= check_box_tag 'settings[save_log]', '1', @settings['save_log'] == '1' %>
+  <em class="info"><%= l(:text_simple_checklist_setting_save_log_info) %></em>
+</p>
+
+<p>
+  <label for="settings_shift_dates_with_issue"><%= l(:label_simple_checklist_setting_shift_dates) %></label>
+  <%= hidden_field_tag 'settings[shift_dates_with_issue]', '0' %>
+  <%= check_box_tag 'settings[shift_dates_with_issue]', '1', @settings['shift_dates_with_issue'] != '0' %>
+  <em class="info"><%= l(:text_simple_checklist_setting_shift_dates_info) %></em>
+</p>
+
+<p>
+  <label for="settings_enforce_issue_due_date"><%= l(:label_simple_checklist_setting_enforce_due) %></label>
+  <%= hidden_field_tag 'settings[enforce_issue_due_date]', '0' %>
+  <%= check_box_tag 'settings[enforce_issue_due_date]', '1', @settings['enforce_issue_due_date'] == '1' %>
+  <em class="info"><%= l(:text_simple_checklist_setting_enforce_due_info) %></em>
+</p>
+
+<hr />
+
+<% global_templates = SimpleChecklistTemplate.where(project_id: nil).includes(:category, :tracker).ordered %>
+<% categories = SimpleChecklistTemplateCategory.ordered %>
+
+<div class="sc-settings-section">
+  <div class="sc-settings-section__header">
+    <h3><%= l(:label_simple_checklist_templates_global) %></h3>
+    <%= link_to l(:label_simple_checklist_template_new), new_simple_checklist_template_path, class: 'icon icon-add' %>
+  </div>
+
+  <% if global_templates.any? %>
+    <table class="list">
+      <thead>
+        <tr>
+          <th><%= l(:field_name) %></th>
+          <th><%= l(:label_simple_checklist_template_category) %></th>
+          <th><%= l(:field_tracker) %></th>
+          <th><%= l(:label_simple_checklist_template_default) %></th>
+          <th><%= l(:field_is_public) %></th>
+          <th><%= l(:label_simple_checklist_template_items_count) %></th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% global_templates.each do |tpl| %>
+          <tr>
+            <td class="name"><%= link_to tpl.name, edit_simple_checklist_template_path(tpl) %></td>
+            <td><%= tpl.category&.name || '-' %></td>
+            <td><%= tpl.tracker&.name || l(:label_all) %></td>
+            <td><%= checked_image tpl.is_default? %></td>
+            <td><%= checked_image tpl.is_public? %></td>
+            <td>
+              <% parsed = tpl.parsed_items %>
+              <details class="sc-tpl-preview">
+                <summary><%= parsed.count { |i| !i[:is_section] } %> (<%= l(:label_simple_checklist_preview_items) %>)</summary>
+                <ul class="sc-tpl-preview__list">
+                  <% parsed.each do |entry| %>
+                    <li class="<%= entry[:is_section] ? 'is-section' : '' %>"><%= entry[:subject] %></li>
+                  <% end %>
+                </ul>
+              </details>
+            </td>
+            <td class="buttons">
+              <%= link_to l(:button_edit), edit_simple_checklist_template_path(tpl), class: 'icon icon-edit' %>
+              <%= link_to l(:button_delete),
+                          simple_checklist_template_path(tpl),
+                          method: :delete,
+                          data: { confirm: l(:text_are_you_sure) },
+                          class: 'icon icon-del' %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <% end %>
+</div>
+
+<hr />
+
+<div class="sc-settings-section" id="sc-categories-manager" data-create-url="<%= simple_checklist_template_categories_path %>">
+  <h3><%= l(:label_simple_checklist_template_categories) %></h3>
+
+  <% if categories.any? %>
+    <table class="list" id="sc-categories-table">
+      <thead>
+        <tr>
+          <th><%= l(:field_name) %></th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% categories.each do |cat| %>
+          <tr>
+            <td><%= cat.name %></td>
+            <td class="buttons">
+              <%= link_to l(:button_delete),
+                          simple_checklist_template_category_path(cat),
+                          method: :delete,
+                          data: { confirm: l(:text_are_you_sure) },
+                          class: 'icon icon-del' %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <% end %>
+
+  <div class="simple-checklist__add-bar" style="margin-top: 8px;">
+    <input type="text"
+           id="sc-new-category-name"
+           class="simple-checklist__input"
+           placeholder="<%= l(:label_simple_checklist_template_category_new) %>"
+           maxlength="255" />
+    <button type="button" id="sc-add-category-btn" class="simple-checklist__add-btn simple-checklist__add-btn--secondary">
+      + <%= l(:button_add) %>
+    </button>
+  </div>
+</div>
+
+<hr />
+
+<% global_statuses = SimpleChecklistStatus.global.ordered %>
+<div class="sc-settings-section" id="sc-statuses-manager" data-create-url="<%= simple_checklist_statuses_path %>">
+  <h3><%= l(:label_simple_checklist_statuses_global) %></h3>
+  <p class="sc-muted" style="margin: 0 0 8px 0;"><%= l(:text_simple_checklist_statuses_global_hint) %></p>
+
+  <% if global_statuses.any? %>
+    <table class="list">
+      <thead>
+        <tr>
+          <th><%= l(:field_name) %></th>
+          <th><%= l(:label_simple_checklist_color) %></th>
+          <th><%= l(:label_simple_checklist_status_is_closed) %></th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% global_statuses.each do |st| %>
+          <tr>
+            <td>
+              <span class="sc-status-pill" style="--sc-status-color: <%= st.color.presence || '#00205B' %>;"><%= st.name %></span>
+            </td>
+            <td><code><%= st.color %></code></td>
+            <td><%= checked_image st.is_closed? %></td>
+            <td class="buttons">
+              <%= link_to l(:button_delete),
+                          simple_checklist_status_path(st),
+                          method: :delete,
+                          data: { confirm: l(:text_are_you_sure) },
+                          class: 'icon icon-del' %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p class="nodata"><%= l(:label_no_data) %></p>
+  <% end %>
+
+  <div class="simple-checklist__add-bar" style="margin-top: 8px; flex-wrap: wrap;">
+    <input type="text"
+           id="sc-new-status-name"
+           class="simple-checklist__input"
+           placeholder="<%= l(:label_simple_checklist_status_new) %>"
+           maxlength="100" />
+    <input type="color"
+           id="sc-new-status-color"
+           value="#00205b"
+           title="<%= l(:label_simple_checklist_color) %>"
+           style="height: 30px; width: 42px; padding: 2px; border: 1px solid #cbd5e0; border-radius: 4px;" />
+    <label class="sc-bulk-force-label">
+      <input type="checkbox" id="sc-new-status-closed" value="1" />
+      <span><%= l(:label_simple_checklist_status_is_closed) %></span>
+    </label>
+    <button type="button" id="sc-add-status-btn" class="simple-checklist__add-btn simple-checklist__add-btn--secondary">
+      + <%= l(:button_add) %>
+    </button>
+  </div>
+</div>

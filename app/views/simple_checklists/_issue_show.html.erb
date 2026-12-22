@@ -1,0 +1,365 @@
+<% items = issue.simple_checklist_items.includes(:assigned_to, :checklist_status, { comments: :user }, { attachments: :author }).ordered.to_a %>
+<% available_statuses = SimpleChecklistStatus.available_for_project(issue.project).to_a %>
+<% proj_file_setting = SimpleChecklistProjectSetting.for_project(issue.project) %>
+<% present_assignees = items.filter_map(&:assigned_to).uniq(&:id) %>
+<% done_count = issue.checklist_done_count %>
+<% total_count = issue.checklist_total_count %>
+<% percent = issue.checklist_progress_percent %>
+
+<%
+  # Pre-calculate SLA status per section (:green, :yellow, :red, or nil)
+  section_sla_map = {}
+  idx = 0
+  while idx < items.size
+    if items[idx].is_section?
+      sec = items[idx]
+      children = []
+      j = idx + 1
+      while j < items.size && !items[j].is_section?
+        children << items[j]
+        j += 1
+      end
+      section_sla_map[sec.id] = issue.sc_section_sla_status(sec, children)
+      idx = j
+    else
+      idx += 1
+    end
+  end
+%>
+
+<hr />
+<div id="simple-checklist-panel"
+     class="simple-checklist"
+     data-issue-id="<%= issue.id %>"
+     data-current-user-id="<%= User.current.id %>"
+     data-base-url="<%= issue_simple_checklists_path(issue) %>"
+     data-can-done="<%= can_done %>"
+     data-can-edit="<%= can_edit %>"
+     data-max-file-bytes="<%= proj_file_setting.max_file_size_bytes %>"
+     data-allowed-exts="<%= proj_file_setting.effective_allowed_extensions.join(',') %>"
+     data-denied-exts="<%= proj_file_setting.effective_denied_extensions.join(',') %>"
+     data-err-file-too-large="<%= l(:error_simple_checklist_file_too_large, max_kb: proj_file_setting.max_file_size_kb) %>"
+     data-err-file-type="<%= l(:error_simple_checklist_file_type_not_allowed, allowed: proj_file_setting.effective_allowed_extensions.join(', ')) %>"
+     data-err-file-denied="<%= l(:error_simple_checklist_file_type_denied, denied: proj_file_setting.effective_denied_extensions.join(', ')) %>">
+
+  <div class="simple-checklist__header">
+    <p class="simple-checklist__title"><strong><%= l(:label_simple_checklist_plural) %></strong></p>
+    <div class="simple-checklist__header-right">
+      <div class="simple-checklist__progress-wrap" style="<%= total_count.zero? ? 'display:none;' : '' %>">
+        <div class="simple-checklist__progress-bar">
+          <div class="simple-checklist__progress-fill" style="width: <%= percent %>%;"></div>
+        </div>
+        <span class="simple-checklist__progress-text"><%= done_count %> / <%= total_count %> (<%= percent %>%)</span>
+      </div>
+      <div class="sc-view-switch" id="simple-checklist-view-switch">
+        <button type="button" class="sc-view-switch__btn is-active" data-view="list">&#9776; <%= l(:label_simple_checklist_view_list) %></button>
+        <button type="button" class="sc-view-switch__btn" data-view="timeline">&#128202; <%= l(:label_simple_checklist_view_timeline) %></button>
+      </div>
+      <% if can_edit %>
+        <a href="#update" class="simple-checklist__edit-hint" onclick="showAndScrollTo('update', 'issue_notes'); return false;">
+          <%= l(:label_simple_checklist_edit_via_comment) %>
+        </a>
+      <% end %>
+      <% if items.any? && local_assigns[:can_convert_subtask] %>
+        <button type="button" id="simple-checklist-open-expand" class="simple-checklist__add-btn simple-checklist__add-btn--secondary">
+          &#8627; <%= l(:label_simple_checklist_expand_subtasks) %>
+        </button>
+      <% end %>
+      <% if items.any? && (local_assigns[:can_save_project_template] || local_assigns[:can_save_public_template]) %>
+        <button type="button" id="simple-checklist-open-save-tpl" class="simple-checklist__add-btn simple-checklist__add-btn--secondary">
+          <%= l(:label_simple_checklist_save_as_template) %>
+        </button>
+      <% end %>
+    </div>
+  </div>
+
+  <% if items.any? %>
+    <div class="simple-checklist__filters" id="simple-checklist-filters">
+      <button type="button" class="sc-filter-btn is-active" data-filter-mode="all"><%= l(:label_all) %></button>
+      <button type="button" class="sc-filter-btn" data-filter-mode="mine"><%= l(:label_simple_checklist_filter_mine) %></button>
+      <button type="button" class="sc-filter-btn" data-filter-mode="unassigned"><%= l(:label_simple_checklist_filter_unassigned) %></button>
+      <button type="button" class="sc-filter-btn" data-filter-mode="open"><%= l(:label_simple_checklist_filter_open) %></button>
+      <% if available_statuses.any? %>
+        <select id="sc-filter-status" class="sc-form-mini-select">
+          <option value=""><%= l(:field_status) %>: <%= l(:label_all) %></option>
+          <% available_statuses.each do |st| %>
+            <option value="<%= st.id %>"><%= st.name %></option>
+          <% end %>
+        </select>
+      <% end %>
+      <% if present_assignees.any? %>
+        <select id="sc-filter-assignee" class="sc-form-mini-select">
+          <option value=""><%= l(:field_assigned_to) %>: <%= l(:label_all) %></option>
+          <% present_assignees.each do |u| %>
+            <option value="<%= u.id %>"><%= u.name %></option>
+          <% end %>
+        </select>
+      <% end %>
+    </div>
+
+    <% current_section_color = nil %>
+    <ul class="simple-checklist__list" id="simple-checklist-items">
+      <% items.each do |item| %>
+        <% if item.is_section? %>
+          <% sla = section_sla_map[item.id] %>
+          <% current_section_color = item.color.presence %>
+          <% effective_color = current_section_color %>
+        <% else %>
+          <% sla = nil %>
+          <% effective_color = item.color.presence || current_section_color %>
+        <% end %>
+        <li class="simple-checklist__item <%= item.is_section? ? 'is-section' : '' %> <%= item.is_done? ? 'is-done' : '' %> <%= sla ? "is-sla-#{sla}" : '' %> <%= effective_color && sla.nil? ? 'has-color' : '' %> <%= !item.is_section? && current_section_color && item.color.blank? ? 'inherits-section-color' : '' %>"
+            data-id="<%= item.id %>"
+            data-section="<%= item.is_section? %>"
+            data-done="<%= item.is_done? %>"
+            data-assignee-id="<%= item.assigned_to_id %>"
+            data-status-id="<%= item.status_id %>"
+            <% if effective_color %>style="--sc-item-color: <%= effective_color %>;"<% end %>>
+          <div class="simple-checklist__row-main">
+            <% unless item.is_section? %>
+              <input type="checkbox"
+                     class="simple-checklist__checkbox"
+                     <%= 'checked="checked"' if item.is_done? %>
+                     <%= 'disabled="disabled"' unless can_done %> />
+            <% end %>
+            <span class="simple-checklist__subject">
+              <% if !item.is_section? && item.is_required? %>
+                <span class="simple-checklist__req-badge" title="<%= l(:label_simple_checklist_required) %>">*</span>
+              <% end %>
+              <%= item.subject %>
+            </span>
+            <span class="simple-checklist__meta">
+              <% if available_statuses.any? %>
+                <% if can_done %>
+                  <select class="simple-checklist__status-select"
+                          data-item-id="<%= item.id %>"
+                          style="<%= item.checklist_status&.color.present? ? "--sc-status-color: #{item.checklist_status.color};" : '' %>"
+                          title="<%= l(:field_status) %>">
+                    <option value="">—</option>
+                    <% available_statuses.each do |st| %>
+                      <option value="<%= st.id %>"
+                              data-color="<%= st.color %>"
+                              <%= 'selected="selected"' if item.status_id == st.id %>><%= st.name %></option>
+                    <% end %>
+                  </select>
+                <% elsif item.checklist_status %>
+                  <span class="sc-status-pill" style="--sc-status-color: <%= item.checklist_status.color.presence || '#00205B' %>;">
+                    <%= item.checklist_status.name %>
+                  </span>
+                <% end %>
+              <% end %>
+              <% if item.assigned_to %>
+                <span class="simple-checklist__assignee"><%= item.assigned_to.name %></span>
+              <% end %>
+              <% if item.due_date %>
+                <span class="simple-checklist__due <%= (!item.is_section? && item.overdue?) || (item.is_section? && (sla == :red || sla == :yellow)) ? 'is-overdue' : '' %>">
+                  <%= format_date(item.due_date) %>
+                </span>
+              <% end %>
+              <% c_count = item.comments.size %>
+              <% a_count = item.attachments.size %>
+              <button type="button"
+                      class="simple-checklist__drawer-btn sc-btn-toggle-drawer <%= c_count > 0 ? 'has-items' : '' %>"
+                      data-drawer-tab="comments"
+                      title="<%= l(:label_simple_checklist_comments) %>">
+                &#128172; <span class="sc-comments-count"><%= c_count %></span>
+              </button>
+              <button type="button"
+                      class="simple-checklist__drawer-btn sc-btn-toggle-drawer <%= a_count > 0 ? 'has-items' : '' %>"
+                      data-drawer-tab="files"
+                      title="<%= l(:label_simple_checklist_attachments) %>">
+                &#128206; <span class="sc-files-count"><%= a_count %></span>
+              </button>
+              <% if !item.is_section? && local_assigns[:can_convert_subtask] %>
+                <button type="button"
+                        class="simple-checklist__btn simple-checklist__btn-subtask"
+                        title="<%= l(:label_simple_checklist_convert_to_subtask) %>"
+                        data-confirm="<%= l(:text_simple_checklist_confirm_subtask) %>">&#8627;</button>
+              <% end %>
+            </span>
+          </div>
+
+          <div class="sc-item-drawer" style="display:none;" data-active-tab="">
+            <div class="sc-item-drawer__col" data-drawer-pane="comments" style="display:none;">
+              <div class="sc-item-drawer__title"><%= l(:label_simple_checklist_comments) %></div>
+              <ul class="sc-item-comments-list">
+                <% item.comments.sort_by(&:created_at).each do |cm| %>
+                  <li class="sc-item-comment" data-comment-id="<%= cm.id %>">
+                    <span class="sc-item-comment__meta">
+                      <strong><%= cm.user&.name || '—' %></strong>
+                      <span class="sc-muted"><%= cm.created_at.strftime('%Y-%m-%d %H:%M') %></span>
+                      <% if cm.deletable_by?(User.current) %>
+                        <button type="button" class="sc-item-comment__del" title="<%= l(:button_delete) %>">&times;</button>
+                      <% end %>
+                    </span>
+                    <div class="sc-item-comment__body"><%= cm.body %></div>
+                  </li>
+                <% end %>
+              </ul>
+              <% if can_done %>
+                <div class="sc-item-drawer__form">
+                  <input type="text"
+                         class="sc-item-comment-input"
+                         placeholder="<%= l(:label_simple_checklist_add_comment_placeholder) %>"
+                         maxlength="4000" />
+                  <button type="button" class="simple-checklist__add-btn simple-checklist__add-btn--secondary sc-item-comment-submit">
+                    <%= l(:button_add) %>
+                  </button>
+                </div>
+              <% end %>
+            </div>
+
+            <div class="sc-item-drawer__col" data-drawer-pane="files" style="display:none;">
+              <div class="sc-item-drawer__title"><%= l(:label_simple_checklist_attachments) %></div>
+              <ul class="sc-item-files-list">
+                <% item.attachments.each do |att| %>
+                  <li class="sc-item-file" data-attachment-id="<%= att.id %>">
+                    <%= link_to att.filename, download_named_attachment_path(att, att.filename), class: 'sc-item-file__link' %>
+                    <span class="sc-muted">(<%= number_to_human_size(att.filesize) %>)</span>
+                    <% if User.current.admin? || att.author_id == User.current.id || can_edit %>
+                      <button type="button" class="sc-item-file__del" title="<%= l(:button_delete) %>">&times;</button>
+                    <% end %>
+                  </li>
+                <% end %>
+              </ul>
+              <% if can_done %>
+                <div class="sc-item-drawer__form">
+                  <input type="file"
+                         class="sc-item-file-input"
+                         <%= "accept=\"#{proj_file_setting.accept_attribute}\"".html_safe if proj_file_setting.accept_attribute %> />
+                  <button type="button" class="simple-checklist__add-btn simple-checklist__add-btn--secondary sc-item-file-upload">
+                    <%= l(:label_simple_checklist_upload_file) %>
+                  </button>
+                </div>
+                <div class="sc-muted" style="font-size: 10px; margin-top: 4px;">
+                  <%= l(:label_simple_checklist_file_limit_note, max_kb: proj_file_setting.max_file_size_kb) %>
+                  <% if proj_file_setting.allowed_extension_list.any? %>
+                    · <%= proj_file_setting.allowed_extension_list.join(', ') %>
+                  <% end %>
+                </div>
+              <% end %>
+            </div>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+
+    <%# Inline Timeline (Mini-Gantt) view (v2.8.0) %>
+    <%
+      today = User.current.today
+      all_dates = [issue.start_date, issue.due_date, today].compact + items.filter_map(&:due_date)
+      tl_start = (all_dates.min || today) - 1
+      tl_end = (all_dates.max || (today + 7)) + 1
+      tl_end = tl_start + 7 if (tl_end - tl_start).to_i < 2
+      tl_span = (tl_end - tl_start).to_f
+      tl_mid = tl_start + (tl_span / 2).round
+      today_pct = (((today - tl_start).to_f / tl_span) * 100.0).clamp(0.0, 100.0).round(2)
+      prev_sec_end = issue.start_date || tl_start
+    %>
+    <div id="simple-checklist-timeline" class="sc-timeline" style="display:none;">
+      <div class="sc-timeline__scale">
+        <span class="sc-timeline__label-col"><%= l(:field_subject) %></span>
+        <div class="sc-timeline__track-col sc-timeline__dates">
+          <span><%= format_date(tl_start) %></span>
+          <span><%= format_date(tl_mid) %></span>
+          <span><%= format_date(tl_end) %></span>
+        </div>
+      </div>
+      <div class="sc-timeline__body">
+        <% items.each do |item| %>
+          <% sla = item.is_section? ? section_sla_map[item.id] : nil %>
+          <div class="sc-timeline__row <%= item.is_section? ? 'is-section' : '' %> <%= item.is_done? ? 'is-done' : '' %>">
+            <div class="sc-timeline__label-col" title="<%= item.subject %>">
+              <%= item.is_section? ? content_tag(:strong, item.subject) : item.subject %>
+              <% if item.assigned_to %>
+                <span class="sc-muted" style="font-size: 10px;">(<%= item.assigned_to.name %>)</span>
+              <% end %>
+            </div>
+            <div class="sc-timeline__track-col">
+              <span class="sc-timeline__today" style="left: <%= today_pct %>%;" title="<%= l(:label_simple_checklist_today) %>"></span>
+              <% if item.due_date %>
+                <% if item.is_section? %>
+                  <%
+                    bar_start = [prev_sec_end, item.due_date].min
+                    left_pct = (((bar_start - tl_start).to_f / tl_span) * 100.0).clamp(0.0, 98.0).round(2)
+                    right_pct = (((item.due_date - tl_start).to_f / tl_span) * 100.0).clamp(left_pct + 2.0, 100.0).round(2)
+                    width_pct = (right_pct - left_pct).round(2)
+                    prev_sec_end = item.due_date
+                    bar_cls = sla ? "is-sla-#{sla}" : 'is-default'
+                  %>
+                  <span class="sc-timeline__bar <%= bar_cls %>"
+                        style="left: <%= left_pct %>%; width: <%= width_pct %>%; <%= item.color.present? && sla.nil? ? "background: #{item.color};" : '' %>"
+                        title="<%= item.subject %> — <%= format_date(item.due_date) %>">
+                    <%= format_date(item.due_date) %>
+                  </span>
+                <% else %>
+                  <%
+                    pos_pct = (((item.due_date - tl_start).to_f / tl_span) * 100.0).clamp(1.0, 99.0).round(2)
+                    m_cls = item.is_done? ? 'is-done' : (item.overdue? ? 'is-overdue' : 'is-open')
+                  %>
+                  <span class="sc-timeline__milestone <%= m_cls %>"
+                        style="left: <%= pos_pct %>%;"
+                        title="<%= item.subject %> — <%= format_date(item.due_date) %><%= item.checklist_status ? " [#{item.checklist_status.name}]" : '' %>">&#9670;</span>
+                <% end %>
+              <% else %>
+                <span class="sc-muted" style="font-size: 10px; padding-left: 6px;"><%= l(:label_simple_checklist_no_date) %></span>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  <% else %>
+    <p class="sc-muted" style="margin: 4px 0;"><%= l(:label_no_data) %></p>
+  <% end %>
+
+  <% if items.any? && local_assigns[:can_convert_subtask] %>
+    <div id="simple-checklist-expand-box" class="simple-checklist__save-tpl-box" style="display:none;"
+         data-confirm="<%= l(:text_simple_checklist_expand_confirm) %>">
+      <label class="sc-bulk-force-label">
+        <input type="checkbox" id="sc-expand-sequential" value="1" checked="checked" />
+        <span><%= l(:label_simple_checklist_expand_sequential) %></span>
+      </label>
+      <button type="button" id="sc-expand-submit" class="simple-checklist__add-btn">
+        <%= l(:button_create) %>
+      </button>
+      <button type="button" id="sc-expand-cancel" class="simple-checklist__add-btn simple-checklist__add-btn--secondary">
+        <%= l(:button_cancel) %>
+      </button>
+    </div>
+  <% end %>
+
+  <% if items.any? && (local_assigns[:can_save_project_template] || local_assigns[:can_save_public_template]) %>
+    <% tpl_categories = SimpleChecklistTemplateCategory.ordered %>
+    <div id="simple-checklist-save-tpl-box" class="simple-checklist__save-tpl-box" style="display:none;"
+         data-saved-msg="<%= l(:notice_simple_checklist_template_saved) %>">
+      <input type="text"
+             id="sc-save-tpl-name"
+             class="simple-checklist__input"
+             placeholder="<%= l(:label_simple_checklist_template_name_placeholder) %>"
+             maxlength="255" />
+      <select id="sc-save-tpl-scope" class="simple-checklist__select">
+        <% if local_assigns[:can_save_project_template] %>
+          <option value="project"><%= l(:label_simple_checklist_scope_project) %></option>
+        <% end %>
+        <% if local_assigns[:can_save_public_template] %>
+          <option value="public"><%= l(:label_simple_checklist_scope_public) %></option>
+        <% end %>
+      </select>
+      <% if tpl_categories.any? %>
+        <select id="sc-save-tpl-category" class="simple-checklist__select">
+          <option value=""><%= l(:label_simple_checklist_no_category) %></option>
+          <% tpl_categories.each do |cat| %>
+            <option value="<%= cat.id %>"><%= cat.name %></option>
+          <% end %>
+        </select>
+      <% end %>
+      <button type="button" id="sc-save-tpl-submit" class="simple-checklist__add-btn">
+        <%= l(:button_save) %>
+      </button>
+      <button type="button" id="sc-save-tpl-cancel" class="simple-checklist__add-btn simple-checklist__add-btn--secondary">
+        <%= l(:button_cancel) %>
+      </button>
+    </div>
+  <% end %>
+</div>

@@ -1,0 +1,85 @@
+<div class="contextual">
+  <%= link_to l(:label_simple_checklist_template_new),
+              @project ? new_project_simple_checklist_template_path(@project) : new_simple_checklist_template_path,
+              class: 'icon icon-add' %>
+</div>
+
+<h2><%= l(:label_simple_checklist_templates) %></h2>
+
+<% if @templates.any? %>
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:field_name) %></th>
+        <th><%= l(:label_simple_checklist_template_category) %></th>
+        <th><%= l(:field_tracker) %></th>
+        <th><%= l(:label_simple_checklist_template_default) %></th>
+        <th><%= l(:field_is_public) %></th>
+        <th><%= l(:label_simple_checklist_template_items_count) %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @templates.each do |tpl| %>
+        <tr>
+          <td class="name">
+            <%= link_to tpl.name, @project ? edit_project_simple_checklist_template_path(@project, tpl) : edit_simple_checklist_template_path(tpl) %>
+          </td>
+          <td><%= tpl.category&.name || '-' %></td>
+          <td><%= tpl.tracker&.name || l(:label_all) %></td>
+          <td><%= checked_image tpl.is_default? %></td>
+          <td><%= checked_image tpl.is_public? %></td>
+          <td><%= tpl.parsed_items.count { |i| !i[:is_section] } %></td>
+          <td class="buttons">
+            <%= link_to l(:button_edit),
+                        @project ? edit_project_simple_checklist_template_path(@project, tpl) : edit_simple_checklist_template_path(tpl),
+                        class: 'icon icon-edit' %>
+            <%= link_to l(:button_delete),
+                        @project ? project_simple_checklist_template_path(@project, tpl) : simple_checklist_template_path(tpl),
+                        method: :delete,
+                        data: { confirm: l(:text_are_you_sure) },
+                        class: 'icon icon-del' %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<% end %>
+
+<% unless @project %>
+  <br />
+  <h3><%= l(:label_simple_checklist_template_categories) %></h3>
+  <% if @categories.any? %>
+    <table class="list">
+      <thead>
+        <tr>
+          <th><%= l(:field_name) %></th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @categories.each do |cat| %>
+          <tr>
+            <td><%= cat.name %></td>
+            <td class="buttons">
+              <%= link_to l(:button_delete),
+                          simple_checklist_template_category_path(cat),
+                          method: :delete,
+                          data: { confirm: l(:text_are_you_sure) },
+                          class: 'icon icon-del' %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+
+  <%= form_with model: SimpleChecklistTemplateCategory.new, url: simple_checklist_template_categories_path, local: true do |f| %>
+    <p>
+      <%= f.text_field :name, placeholder: l(:label_simple_checklist_template_category_new), size: 35, required: true %>
+      <%= f.submit l(:button_add) %>
+    </p>
+  <% end %>
+<% end %>

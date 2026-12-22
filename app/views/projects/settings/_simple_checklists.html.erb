@@ -1,0 +1,326 @@
+<% project_templates = SimpleChecklistTemplate.where(project_id: @project.id).includes(:category, :tracker).ordered %>
+<% global_templates = SimpleChecklistTemplate.where(project_id: nil, is_public: true).includes(:category, :tracker).ordered %>
+
+<h3><%= l(:label_simple_checklist_active_defaults_by_tracker) %></h3>
+<% if @project.trackers.any? %>
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:field_tracker) %></th>
+        <th><%= l(:label_simple_checklist_active_template) %></th>
+        <th><%= l(:label_simple_checklist_template_source) %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @project.trackers.sorted.each do |tracker| %>
+        <% active_tpl = SimpleChecklistTemplate.default_for(@project, tracker.id) %>
+        <tr>
+          <td class="name"><%= tracker.name %></td>
+          <td>
+            <% if active_tpl %>
+              <strong><%= active_tpl.name %></strong>
+              (<%= active_tpl.parsed_items.count { |i| !i[:is_section] } %>)
+            <% else %>
+              <span class="sc-muted">—</span>
+            <% end %>
+          </td>
+          <td>
+            <% if active_tpl %>
+              <span class="simple-checklist-badge <%= active_tpl.project_id ? 'is-complete' : '' %>">
+                <%= active_tpl.project_id ? l(:label_simple_checklist_scope_project) : l(:label_simple_checklist_scope_public) %>
+              </span>
+            <% end %>
+          </td>
+          <td class="buttons">
+            <% if active_tpl && active_tpl.project_id == @project.id %>
+              <%= link_to l(:button_edit),
+                          edit_project_simple_checklist_template_path(@project, active_tpl),
+                          class: 'icon icon-edit' %>
+            <% else %>
+              <%= link_to (active_tpl ? l(:label_simple_checklist_override_for_project) : l(:label_simple_checklist_assign_for_project)),
+                          new_project_simple_checklist_template_path(@project, tracker_id: tracker.id, is_default: 1),
+                          class: 'icon icon-add' %>
+            <% end %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>
+
+<br />
+
+<div class="sc-settings-section__header">
+  <h3><%= l(:label_simple_checklist_templates_project) %></h3>
+  <%= link_to l(:label_simple_checklist_template_new),
+              new_project_simple_checklist_template_path(@project),
+              class: 'icon icon-add' %>
+</div>
+
+<% if project_templates.any? %>
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:field_name) %></th>
+        <th><%= l(:label_simple_checklist_template_category) %></th>
+        <th><%= l(:field_tracker) %></th>
+        <th><%= l(:label_simple_checklist_template_default) %></th>
+        <th><%= l(:field_is_public) %></th>
+        <th><%= l(:label_simple_checklist_template_items_count) %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% project_templates.each do |tpl| %>
+        <tr>
+          <td class="name"><%= link_to tpl.name, edit_project_simple_checklist_template_path(@project, tpl) %></td>
+          <td><%= tpl.category&.name || '-' %></td>
+          <td><%= tpl.tracker&.name || l(:label_all) %></td>
+          <td><%= checked_image tpl.is_default? %></td>
+          <td><%= checked_image tpl.is_public? %></td>
+          <td>
+            <% parsed = tpl.parsed_items %>
+            <details class="sc-tpl-preview">
+              <summary><%= parsed.count { |i| !i[:is_section] } %> (<%= l(:label_simple_checklist_preview_items) %>)</summary>
+              <ul class="sc-tpl-preview__list">
+                <% parsed.each do |entry| %>
+                  <li class="<%= entry[:is_section] ? 'is-section' : '' %>"><%= entry[:subject] %></li>
+                <% end %>
+              </ul>
+            </details>
+          </td>
+          <td class="buttons">
+            <%= link_to l(:button_edit), edit_project_simple_checklist_template_path(@project, tpl), class: 'icon icon-edit' %>
+            <%= link_to l(:button_delete),
+                        project_simple_checklist_template_path(@project, tpl),
+                        method: :delete,
+                        data: { confirm: l(:text_are_you_sure) },
+                        class: 'icon icon-del' %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<% end %>
+
+<% if global_templates.any? %>
+  <br />
+  <h3><%= l(:label_simple_checklist_templates_global_available) %></h3>
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:field_name) %></th>
+        <th><%= l(:label_simple_checklist_template_category) %></th>
+        <th><%= l(:field_tracker) %></th>
+        <th><%= l(:label_simple_checklist_template_default) %></th>
+        <th><%= l(:label_simple_checklist_template_items_count) %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% global_templates.each do |tpl| %>
+        <tr>
+          <td class="name"><%= tpl.name %></td>
+          <td><%= tpl.category&.name || '-' %></td>
+          <td><%= tpl.tracker&.name || l(:label_all) %></td>
+          <td><%= checked_image tpl.is_default? %></td>
+          <td>
+            <% parsed = tpl.parsed_items %>
+            <details class="sc-tpl-preview">
+              <summary><%= parsed.count { |i| !i[:is_section] } %> (<%= l(:label_simple_checklist_preview_items) %>)</summary>
+              <ul class="sc-tpl-preview__list">
+                <% parsed.each do |entry| %>
+                  <li class="<%= entry[:is_section] ? 'is-section' : '' %>"><%= entry[:subject] %></li>
+                <% end %>
+              </ul>
+            </details>
+          </td>
+          <td class="buttons">
+            <%= link_to l(:label_simple_checklist_copy_to_project),
+                        new_project_simple_checklist_template_path(@project, copy_from_id: tpl.id),
+                        class: 'icon icon-copy' %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>
+
+<br />
+<hr />
+
+<% all_global_statuses = SimpleChecklistStatus.global.ordered %>
+<% bound_global_ids = SimpleChecklistProjectStatus.where(project_id: @project.id).pluck(:status_id) %>
+<% project_statuses = SimpleChecklistStatus.for_project_only(@project.id).ordered %>
+
+<h3><%= l(:label_simple_checklist_statuses_project) %></h3>
+
+<% if all_global_statuses.any? %>
+  <%= form_tag update_bindings_project_simple_checklist_statuses_path(@project), method: :post do %>
+    <p><strong><%= l(:label_simple_checklist_statuses_bind_global) %></strong></p>
+    <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
+      <% all_global_statuses.each do |st| %>
+        <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
+          <%= check_box_tag 'global_status_ids[]', st.id, bound_global_ids.include?(st.id) %>
+          <span class="sc-status-pill" style="--sc-status-color: <%= st.color.presence || '#00205B' %>;"><%= st.name %></span>
+        </label>
+      <% end %>
+    </div>
+    <%= submit_tag l(:button_save), class: 'simple-checklist__add-btn' %>
+  <% end %>
+  <br />
+<% end %>
+
+<p><strong><%= l(:label_simple_checklist_statuses_project_own) %></strong></p>
+<% if project_statuses.any? %>
+  <table class="list">
+    <thead>
+      <tr>
+        <th><%= l(:field_name) %></th>
+        <th><%= l(:label_simple_checklist_color) %></th>
+        <th><%= l(:label_simple_checklist_status_is_closed) %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% project_statuses.each do |st| %>
+        <tr>
+          <td>
+            <span class="sc-status-pill" style="--sc-status-color: <%= st.color.presence || '#00205B' %>;"><%= st.name %></span>
+          </td>
+          <td><code><%= st.color %></code></td>
+          <td><%= checked_image st.is_closed? %></td>
+          <td class="buttons">
+            <%= link_to l(:button_delete),
+                        project_simple_checklist_status_path(@project, st),
+                        method: :delete,
+                        data: { confirm: l(:text_are_you_sure) },
+                        class: 'icon icon-del' %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<% end %>
+
+<%= form_tag project_simple_checklist_statuses_path(@project), method: :post, style: 'margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;' do %>
+  <input type="text"
+         name="simple_checklist_status[name]"
+         class="simple-checklist__input"
+         placeholder="<%= l(:label_simple_checklist_status_new) %>"
+         maxlength="100"
+         required="required" />
+  <input type="color"
+         name="simple_checklist_status[color]"
+         value="#3e8e8b"
+         title="<%= l(:label_simple_checklist_color) %>"
+         style="height: 30px; width: 42px; padding: 2px; border: 1px solid #cbd5e0; border-radius: 4px;" />
+  <label class="sc-bulk-force-label">
+    <input type="hidden" name="simple_checklist_status[is_closed]" value="0" />
+    <input type="checkbox" name="simple_checklist_status[is_closed]" value="1" />
+    <span><%= l(:label_simple_checklist_status_is_closed) %></span>
+  </label>
+  <%= submit_tag "+ #{l(:button_add)}", class: 'simple-checklist__add-btn simple-checklist__add-btn--secondary' %>
+<% end %>
+
+<br />
+<hr />
+
+<% file_setting = SimpleChecklistProjectSetting.for_project(@project) %>
+<% global_allowed = file_setting.global_allowed_extension_list.join(', ') %>
+<% global_denied = file_setting.global_denied_extension_list.join(', ') %>
+<% inherit_opt = [l(:label_simple_checklist_inherit_global), ''] %>
+<% bool_opts = [inherit_opt, [l(:general_text_Yes), '1'], [l(:general_text_No), '0']] %>
+<% block_opts = [
+     inherit_opt,
+     [l(:label_simple_checklist_block_none), '0'],
+     [l(:label_simple_checklist_block_all), '1'],
+     [l(:label_simple_checklist_block_required), 'required']
+   ] %>
+<h3><%= l(:label_simple_checklist_project_general_settings) %></h3>
+<%= form_tag project_simple_checklist_settings_path(@project), method: :patch do %>
+  <div class="box tabular">
+    <p>
+      <label for="sc_proj_done_ratio"><%= l(:label_simple_checklist_setting_done_ratio) %></label>
+      <%= select_tag 'simple_checklist_project_setting[issue_done_ratio]',
+                     options_for_select(bool_opts, file_setting.issue_done_ratio.to_s),
+                     id: 'sc_proj_done_ratio' %>
+      <em class="info"><%= l(:text_simple_checklist_setting_done_ratio_info) %></em>
+    </p>
+    <p>
+      <label for="sc_proj_block_closing"><%= l(:label_simple_checklist_setting_block_closing) %></label>
+      <%= select_tag 'simple_checklist_project_setting[block_issue_closing]',
+                     options_for_select(block_opts, file_setting.block_issue_closing.to_s),
+                     id: 'sc_proj_block_closing' %>
+      <em class="info"><%= l(:text_simple_checklist_setting_block_closing_info) %></em>
+    </p>
+    <p>
+      <label for="sc_proj_save_log"><%= l(:label_simple_checklist_setting_save_log) %></label>
+      <%= select_tag 'simple_checklist_project_setting[save_log]',
+                     options_for_select(bool_opts, file_setting.save_log.to_s),
+                     id: 'sc_proj_save_log' %>
+      <em class="info"><%= l(:text_simple_checklist_setting_save_log_info) %></em>
+    </p>
+    <p>
+      <label for="sc_proj_shift_dates"><%= l(:label_simple_checklist_setting_shift_dates) %></label>
+      <%= select_tag 'simple_checklist_project_setting[shift_dates_with_issue]',
+                     options_for_select(bool_opts, file_setting.shift_dates_with_issue.to_s),
+                     id: 'sc_proj_shift_dates' %>
+      <em class="info"><%= l(:text_simple_checklist_setting_shift_dates_info) %></em>
+    </p>
+    <p>
+      <label for="sc_proj_enforce_due"><%= l(:label_simple_checklist_setting_enforce_due) %></label>
+      <%= select_tag 'simple_checklist_project_setting[enforce_issue_due_date]',
+                     options_for_select(bool_opts, file_setting.enforce_issue_due_date.to_s),
+                     id: 'sc_proj_enforce_due' %>
+      <em class="info"><%= l(:text_simple_checklist_setting_enforce_due_info) %></em>
+    </p>
+    <hr />
+    <p>
+      <label for="sc_allowed_extensions"><%= l(:label_simple_checklist_allowed_extensions) %></label>
+      <input type="text"
+             id="sc_allowed_extensions"
+             name="simple_checklist_project_setting[allowed_extensions]"
+             value="<%= file_setting.allowed_extensions %>"
+             size="60"
+             placeholder="<%= global_allowed.presence || 'pdf, png, jpg, docx, xlsx, txt' %>" />
+      <em class="info">
+        <%= l(:text_simple_checklist_allowed_extensions_override_hint) %>
+        <% if global_allowed.present? %>
+          (<%= l(:label_simple_checklist_global_current, value: global_allowed) %>)
+        <% end %>
+      </em>
+    </p>
+    <p>
+      <label for="sc_denied_extensions"><%= l(:label_simple_checklist_denied_extensions) %></label>
+      <input type="text"
+             id="sc_denied_extensions"
+             name="simple_checklist_project_setting[denied_extensions]"
+             value="<%= file_setting.denied_extensions %>"
+             size="60"
+             placeholder="<%= global_denied.presence || 'js, swf, exe, bat' %>" />
+      <em class="info">
+        <%= l(:text_simple_checklist_denied_extensions_override_hint) %>
+        <% if global_denied.present? %>
+          (<%= l(:label_simple_checklist_global_current, value: global_denied) %>)
+        <% end %>
+      </em>
+    </p>
+    <p>
+      <label for="sc_max_file_size_kb"><%= l(:label_simple_checklist_max_file_size_kb) %></label>
+      <input type="number"
+             id="sc_max_file_size_kb"
+             name="simple_checklist_project_setting[max_file_size_kb]"
+             value="<%= file_setting.max_file_size_kb %>"
+             min="1"
+             max="1024" />
+      <em class="info"><%= l(:text_simple_checklist_max_file_size_hint) %></em>
+    </p>
+  </div>
+  <%= submit_tag l(:button_save), class: 'simple-checklist__add-btn' %>
+<% end %>

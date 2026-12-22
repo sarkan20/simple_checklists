@@ -1,0 +1,54 @@
+<%
+  user = User.current
+  items = SimpleChecklistItem
+            .tasks
+            .undone_tasks
+            .joins(issue: [:project, :status])
+            .where(Issue.visible_condition(user))
+            .where(issue_statuses: { is_closed: false })
+            .where(
+              'simple_checklist_items.assigned_to_id = :uid OR (simple_checklist_items.assigned_to_id IS NULL AND issues.assigned_to_id = :uid)',
+              uid: user.id
+            )
+            .includes(issue: :project)
+            .order(Arel.sql('CASE WHEN simple_checklist_items.due_date IS NULL THEN 1 ELSE 0 END, simple_checklist_items.due_date ASC, simple_checklist_items.id DESC'))
+            .limit(25)
+%>
+
+<h3><%= l(:label_simple_checklist_my_items) %> (<%= items.size %>)</h3>
+
+<% if items.any? %>
+  <table class="list issues">
+    <thead>
+      <tr>
+        <th><%= l(:label_simple_checklist_plural) %></th>
+        <th><%= l(:field_issue) %></th>
+        <th><%= l(:field_project) %></th>
+        <th><%= l(:field_due_date) %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% items.each do |item| %>
+        <tr>
+          <td class="subject">
+            <% if item.is_required? %>
+              <span class="simple-checklist__req-badge">*</span>
+            <% end %>
+            <%= link_to item.subject, issue_path(item.issue, anchor: 'simple-checklist-panel') %>
+          </td>
+          <td><%= link_to "##{item.issue.id} #{item.issue.subject}", issue_path(item.issue) %></td>
+          <td><%= link_to item.issue.project.name, project_path(item.issue.project) %></td>
+          <td>
+            <% if item.due_date %>
+              <span class="simple-checklist__due <%= item.overdue? ? 'is-overdue' : '' %>">
+                <%= format_date(item.due_date) %>
+              </span>
+            <% end %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<% end %>

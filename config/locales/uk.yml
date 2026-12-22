@@ -1,0 +1,161 @@
+uk:
+  project_module_simple_checklists: Чек-листи
+  permission_view_checklists: Перегляд чек-листів
+  permission_done_checklists: Відмічати пункти чек-листа виконаними
+  permission_edit_checklists: Редагування чек-листів
+  permission_manage_checklist_templates: Керування шаблонами чек-листів
+  label_simple_checklist_plural: Чек-лист
+  label_simple_checklist_add_item: Додати пункт
+  label_simple_checklist_add_section: Додати секцію
+  label_simple_checklist_section: Секція
+  label_simple_checklist_add_placeholder: Новий пункт чек-листа...
+  label_simple_checklist_section_placeholder: Назва секції...
+  label_simple_checklist_drag: Перетягніть для зміни порядку
+  text_simple_checklist_confirm_delete: Видалити цей пункт чек-листа?
+  label_simple_checklist_setting_done_ratio: Оновлювати % виконання задачі за чек-листом
+  text_simple_checklist_setting_done_ratio_info: Автоматично перераховувати прогрес задачі при додаванні, виконанні чи видаленні пунктів чек-листа.
+  label_simple_checklist_setting_block_closing: Блокувати закриття задачі з невиконаними пунктами
+  text_simple_checklist_setting_block_closing_info: Заборонити закриття задачі, поки не виконані всі пункти чек-листа.
+  label_simple_checklist_setting_save_log: Записувати зміни чек-листа в історію задачі
+  text_simple_checklist_setting_save_log_info: Фіксувати додавання, виконання, редагування та видалення пунктів у журналі задачі.
+  error_simple_checklist_cannot_close_issue: "Неможливо закрити задачу: залишилось невиконаних пунктів чек-листа — %{count}."
+  text_simple_checklist_journal_added: "%{label}: додано пункт %{value}"
+  text_simple_checklist_journal_deleted: "%{label}: видалено пункт %{value}"
+  text_simple_checklist_journal_done: "%{label}: виконано пункт %{value}"
+  text_simple_checklist_journal_undone: "%{label}: знято виконання пункту %{value}"
+  text_simple_checklist_journal_changed: "%{label}: змінено пункт з %{old_value} на %{value}"
+  label_simple_checklist_templates: Шаблони чек-листів
+  label_simple_checklist_template_new: Новий шаблон чек-листа
+  label_simple_checklist_template_edit: Редагувати шаблон чек-листа
+  label_simple_checklist_template_category: Категорія
+  label_simple_checklist_template_categories: Категорії шаблонів
+  label_simple_checklist_template_category_new: Назва нової категорії...
+  label_simple_checklist_template_default: За замовчуванням для трекера
+  text_simple_checklist_template_default_info: Автоматично додавати цей чек-лист при створенні нової задачі з обраним трекером.
+  label_simple_checklist_template_items: Пункти чек-листа
+  label_simple_checklist_template_items_count: Пунктів
+  text_simple_checklist_template_items_hint: "По одному пункту на рядок. Починайте рядок із '## ' або '-- ', щоб створити заголовок секції."
+  label_simple_checklist_select_template: "-- Обрати шаблон --"
+  label_simple_checklist_apply_template: Застосувати шаблон
+  label_simple_checklist_filter_item: Пункт чек-листа
+  label_simple_checklist_filter_undone: Є невиконані пункти чек-листа
+  label_simple_checklist_templates_global: Глобальні шаблони чек-листів
+  label_simple_checklist_save_as_template: Зберегти як шаблон
+  label_simple_checklist_template_name_placeholder: Назва нового шаблону...
+  label_simple_checklist_scope_project: Шаблон проєкту
+  label_simple_checklist_scope_public: Публічний (глобальний) шаблон
+  label_simple_checklist_no_category: "-- Без категорії --"
+  notice_simple_checklist_template_saved: Чек-лист збережено як шаблон.
+  error_simple_checklist_empty_template: Неможливо створити шаблон із порожнього чек-листа.
+  text_simple_checklist_default_will_apply: "Шаблон за замовчуванням для цього трекера: «%{name}» (застосується автоматично, якщо залишити порожнім, або оберіть/додайте пункти нижче)."
+  label_simple_checklist_active_defaults_by_tracker: Активні шаблони за замовчуванням по трекерах
+  label_simple_checklist_active_template: Активний шаблон
+  label_simple_checklist_template_source: Рівень
+  label_simple_checklist_override_for_project: Замінити для проєкту
+  label_simple_checklist_assign_for_project: Призначити для проєкту
+  label_simple_checklist_templates_project: Шаблони проєкту
+  label_simple_checklist_templates_global_available: Глобальні шаблони, доступні в проєкті
+  label_simple_checklist_edit_via_comment: Редагувати чек-лист (через коментар)
+  label_simple_checklist_move_up: Вище
+  label_simple_checklist_move_down: Нижче
+  label_simple_checklist_preview_items: переглянути пункти
+  label_simple_checklist_copy_to_project: Копіювати в проєкт
+  label_simple_checklist_enable_toggle: Створити чек-лист для цього питання
+  label_simple_checklist_default_short: "шаблон за замовчуванням: %{name}"
+  label_simple_checklist_template_item_locked_hint: "Пункт із шаблону — редагується лише в налаштуваннях шаблону"
+  error_simple_checklist_template_item_locked: "не можна змінювати або видаляти, оскільки пункт належить до шаблону"
+  error_simple_checklist_cannot_close_required: "Неможливо закрити задачу: залишилось невиконаних обов'язкових (*) пунктів — %{count}."
+  label_simple_checklist_block_none: Вимкнено
+  label_simple_checklist_block_all: Блокувати, якщо є будь-які невиконані пункти
+  label_simple_checklist_block_required: Блокувати лише для обов'язкових (*) пунктів
+  label_simple_checklist_required: Обов'язковий пункт
+  label_simple_checklist_assignee_short: "— Виконавець —"
+  label_simple_checklist_color: Колір
+  label_simple_checklist_color_default: Без кольору
+  label_simple_checklist_color_navy: Синій
+  label_simple_checklist_color_mint: М'ятний
+  label_simple_checklist_color_gold: Золотий
+  label_simple_checklist_color_red: Червоний
+  label_simple_checklist_color_violet: Фіолетовий
+  label_simple_checklist_color_slate: Сірий
+  label_simple_checklist_bulk_paste: Вставити список
+  text_simple_checklist_bulk_paste_hint: "По одному пункту на рядок. '## ' — секція, '! ' — обов'язковий, '[#3E8E8B]' у кінці — колір."
+  label_simple_checklist_my_items: Мої пункти чек-листів
+  label_simple_checklist_item_plural: Пункти чек-листів
+  label_simple_checklist_convert_to_subtask: Створити підзадачу з пункту
+  text_simple_checklist_confirm_subtask: Створити дочірню підзадачу з цього пункту чек-листа?
+  error_simple_checklist_assignee_not_member: має бути учасником цього проєкту
+  error_simple_checklist_item_due_after_section: "Дата виконання пункту «%{item}» не може перевищувати дату розділу «%{section}» (%{date})."
+  label_simple_checklist_bulk_assign: Пакетне призначення
+  label_simple_checklist_bulk_force: Перезаписати існуючі
+  label_simple_checklist_bulk_apply: Призначити обраним
+  label_simple_checklist_select_for_bulk: Обрати для пакетного призначення
+
+  label_simple_checklist_statuses_global: "Глобальні статуси чек-листів"
+  text_simple_checklist_statuses_global_hint: "Глобальні статуси можна закріпити за конкретними проєктами в Налаштуваннях проєкту → Чек-листи."
+  label_simple_checklist_statuses_project: "Статуси чек-листів проєкту"
+  label_simple_checklist_statuses_bind_global: "Закріпити глобальні статуси за цим проєктом"
+  label_simple_checklist_statuses_project_own: "Власні статуси проєкту"
+  label_simple_checklist_status_new: "Назва нового статусу..."
+  label_simple_checklist_status_is_closed: "Позначає пункт виконаним"
+  error_simple_checklist_status_not_in_project: "не закріплений за цим проєктом"
+  label_simple_checklist_filter_mine: "Мої"
+  label_simple_checklist_filter_unassigned: "Не призначені"
+  label_simple_checklist_filter_open: "Відкриті"
+
+  label_simple_checklist_comments: "Коментарі"
+  label_simple_checklist_attachments: "Файли"
+  label_simple_checklist_add_comment_placeholder: "Додати коментар..."
+  label_simple_checklist_upload_file: "Прикріпити"
+  error_simple_checklist_file_missing: "Оберіть файл для завантаження"
+
+  label_simple_checklist_color_clear: "Скинути колір"
+  error_simple_checklist_section_due_before_item: "Дата виконання розділу не може бути ранішою за дату пункту (%{date})."
+  error_simple_checklist_item_due_after_section_live: "Дата виконання пункту не може бути пізнішою за дату розділу (%{date})."
+
+  text_simple_checklist_journal_commented: "%{label} — прокоментовано %{item}: %{value}"
+  text_simple_checklist_journal_comment_deleted: "%{label} — видалено коментар до %{item}: %{value}"
+  text_simple_checklist_journal_file_added: "%{label} — прикріплено файл до %{item}: %{value}"
+  text_simple_checklist_journal_file_deleted: "%{label} — видалено файл з %{item}: %{value}"
+  label_simple_checklist_file_restrictions: "Обмеження файлів у чек-листах"
+  label_simple_checklist_allowed_extensions: "Дозволені типи файлів (розширення)"
+  text_simple_checklist_allowed_extensions_hint: "Через кому (наприклад: pdf, png, jpg, docx, xlsx). Порожньо — дозволені всі типи."
+  label_simple_checklist_max_file_size_kb: "Макс. розмір файлу (КБ)"
+  text_simple_checklist_max_file_size_hint: "Максимально допустиме обмеження — 1024 КБ (1 МБ)."
+  label_simple_checklist_file_limit_note: "Макс. %{max_kb} КБ"
+  error_simple_checklist_file_too_large: "Розмір файлу перевищує обмеження %{max_kb} КБ."
+  error_simple_checklist_file_type_not_allowed: "Тип файлу заборонений у цьому проєкті. Дозволені: %{allowed}."
+
+  label_simple_checklist_denied_extensions: "Заборонені розширення"
+  text_simple_checklist_allowed_extensions_override_hint: "Порожньо — успадковує глобальні Налаштування → Файли. Якщо заповнено — переписує глобальні налаштування для цього проєкту."
+  text_simple_checklist_denied_extensions_override_hint: "Порожньо — успадковує глобальні Налаштування → Файли. Якщо заповнено — переписує глобальні налаштування для цього проєкту."
+  label_simple_checklist_global_current: "глобально: %{value}"
+  error_simple_checklist_file_type_denied: "Тип файлу заборонений. Заборонені розширення: %{denied}."
+
+  error_simple_checklist_section_locked: "Збережений розділ не можна редагувати або видаляти"
+  label_simple_checklist_section_locked_hint: "Збережений розділ заблоковано для редагування та видалення"
+  label_simple_checklist_cb_bulk: "Вибір"
+  label_simple_checklist_cb_done: "Готово"
+  label_simple_checklist_cb_req: "Обов."
+  label_simple_checklist_done_hint: "Позначити пункт виконаним"
+
+  label_simple_checklist_project_general_settings: "Загальні налаштування чек-листів та файлів проєкту"
+  label_simple_checklist_inherit_global: "Успадковувати глобальне"
+  label_simple_checklist_setting_shift_dates: "Зсувати дати чек-листа при перенесенні задачі (Гант)"
+  text_simple_checklist_setting_shift_dates_info: "При зміні дат задачі (наприклад перетягуванням на діаграмі Ганта) автоматично зсувати всі дати розділів і пунктів чек-листа на ту ж кількість днів."
+  label_simple_checklist_setting_enforce_due: "Обмежувати дати чек-листа датою задачі"
+  text_simple_checklist_setting_enforce_due_info: "Заборонити встановлювати дату розділу або пункту чек-листа пізніше за дату виконання самої задачі."
+  error_simple_checklist_item_due_after_issue: "Дата пункту «%{item}» не може перевищувати дату виконання задачі (%{date})."
+  label_simple_checklist_dates_shifted_from: "дати чек-листа"
+  label_simple_checklist_dates_shifted_to: "зсунуто на %{days} дн. (пунктів: %{count})"
+
+  label_simple_checklist_view_list: "Список"
+  label_simple_checklist_view_timeline: "Таймлайн (Гант)"
+  label_simple_checklist_expand_subtasks: "Підзадачі (Гант)"
+  label_simple_checklist_expand_sequential: "Зв'язати послідовно (передує)"
+  text_simple_checklist_expand_confirm: "Розгорнути чек-лист у дерево підзадач Redmine (для планування на Ганті)?"
+  text_simple_checklist_expanded_subtasks_log: "Розгорнуто чек-лист у підзадачі для Ганта (%{count} шт.)"
+  label_simple_checklist_today: "Сьогодні"
+  label_simple_checklist_no_date: "без дати"
+
+  label_simple_checklist_gantt_show: "Показувати чек-листи"

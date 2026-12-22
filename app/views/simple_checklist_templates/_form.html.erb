@@ -1,0 +1,35 @@
+<%= error_messages_for @template %>
+
+<div class="box tabular">
+  <p>
+    <%= f.label :name, l(:field_name) %>
+    <%= f.text_field :name, size: 60, required: true %>
+  </p>
+
+  <p>
+    <%= f.label :category_id, l(:label_simple_checklist_template_category) %>
+    <%= f.select :category_id, options_from_collection_for_select(@categories, :id, :name, @template.category_id), include_blank: true %>
+  </p>
+
+  <p>
+    <%= f.label :tracker_id, l(:field_tracker) %>
+    <%= f.select :tracker_id, options_from_collection_for_select(@trackers, :id, :name, @template.tracker_id), include_blank: l(:label_all) %>
+  </p>
+
+  <p>
+    <%= f.label :is_default, l(:label_simple_checklist_template_default) %>
+    <%= f.check_box :is_default %>
+    <em class="info"><%= l(:text_simple_checklist_template_default_info) %></em>
+  </p>
+
+  <p>
+    <%= f.label :is_public, l(:field_is_public) %>
+    <%= f.check_box :is_public %>
+  </p>
+
+  <p>
+    <%= f.label :template_items, l(:label_simple_checklist_template_items) %>
+    <%= f.text_area :template_items, rows: 12, cols: 60, required: true %>
+    <em class="info"><%= l(:text_simple_checklist_template_items_hint) %></em>
+  </p>
+</div>

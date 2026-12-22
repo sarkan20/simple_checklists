@@ -1,0 +1,12 @@
+<h2><%= l(:label_simple_checklist_template_edit) %></h2>
+
+<%= form_with model: @template,
+              url: @project ? project_simple_checklist_template_path(@project, @template) : simple_checklist_template_path(@template),
+              method: :patch,
+              local: true do |f| %>
+  <%= render partial: 'form', locals: { f: f } %>
+  <p>
+    <%= f.submit l(:button_save) %>
+    <%= link_to l(:button_cancel), @project ? settings_project_path(@project, tab: 'simple_checklists') : plugin_settings_path('simple_checklists') %>
+  </p>
+<% end %>

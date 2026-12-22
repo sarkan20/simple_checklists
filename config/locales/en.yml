@@ -1,0 +1,161 @@
+en:
+  project_module_simple_checklists: Checklists
+  permission_view_checklists: View checklists
+  permission_done_checklists: Mark checklist items as done
+  permission_edit_checklists: Edit checklists
+  permission_manage_checklist_templates: Manage checklist templates
+  label_simple_checklist_plural: Checklist
+  label_simple_checklist_add_item: Add item
+  label_simple_checklist_add_section: Add section
+  label_simple_checklist_section: Section
+  label_simple_checklist_add_placeholder: Add a checklist item...
+  label_simple_checklist_section_placeholder: Section title...
+  label_simple_checklist_drag: Drag to reorder
+  text_simple_checklist_confirm_delete: Delete this checklist item?
+  label_simple_checklist_setting_done_ratio: Update issue % Done from checklist
+  text_simple_checklist_setting_done_ratio_info: Automatically recalculate issue progress when checklist items are added, toggled, or deleted.
+  label_simple_checklist_setting_block_closing: Block closing issue with undone items
+  text_simple_checklist_setting_block_closing_info: Prevent closing an issue until all checklist items are completed.
+  label_simple_checklist_setting_save_log: Log checklist changes in issue history
+  text_simple_checklist_setting_save_log_info: Record checklist additions, completions, edits, and deletions in issue journals.
+  error_simple_checklist_cannot_close_issue: "Cannot close issue: %{count} checklist item(s) are not completed yet."
+  text_simple_checklist_journal_added: "%{label} item %{value} added"
+  text_simple_checklist_journal_deleted: "%{label} item %{value} deleted"
+  text_simple_checklist_journal_done: "%{label} item %{value} marked as done"
+  text_simple_checklist_journal_undone: "%{label} item %{value} marked as undone"
+  text_simple_checklist_journal_changed: "%{label} item changed from %{old_value} to %{value}"
+  label_simple_checklist_templates: Checklist templates
+  label_simple_checklist_template_new: New checklist template
+  label_simple_checklist_template_edit: Edit checklist template
+  label_simple_checklist_template_category: Category
+  label_simple_checklist_template_categories: Template categories
+  label_simple_checklist_template_category_new: New category name...
+  label_simple_checklist_template_default: Default for tracker
+  text_simple_checklist_template_default_info: Automatically add this checklist when creating a new issue with the selected tracker.
+  label_simple_checklist_template_items: Checklist items
+  label_simple_checklist_template_items_count: Items
+  text_simple_checklist_template_items_hint: "One item per line. Prefix a line with '## ' or '-- ' to create a section header."
+  label_simple_checklist_select_template: "-- Select template --"
+  label_simple_checklist_apply_template: Apply template
+  label_simple_checklist_filter_item: Checklist item
+  label_simple_checklist_filter_undone: Has undone checklist items
+  label_simple_checklist_templates_global: Global checklist templates
+  label_simple_checklist_save_as_template: Save as template
+  label_simple_checklist_template_name_placeholder: New template name...
+  label_simple_checklist_scope_project: Project template
+  label_simple_checklist_scope_public: Public (global) template
+  label_simple_checklist_no_category: "-- No category --"
+  notice_simple_checklist_template_saved: Checklist saved as template.
+  error_simple_checklist_empty_template: Cannot create a template from an empty checklist.
+  text_simple_checklist_default_will_apply: "Default template for this tracker: \"%{name}\" (will be applied automatically if left empty, or add/pick items below)."
+  label_simple_checklist_active_defaults_by_tracker: Active default templates by tracker
+  label_simple_checklist_active_template: Active template
+  label_simple_checklist_template_source: Scope
+  label_simple_checklist_override_for_project: Override for project
+  label_simple_checklist_assign_for_project: Set for project
+  label_simple_checklist_templates_project: Project templates
+  label_simple_checklist_templates_global_available: Global templates available in this project
+  label_simple_checklist_edit_via_comment: Edit checklist (via comment)
+  label_simple_checklist_move_up: Move up
+  label_simple_checklist_move_down: Move down
+  label_simple_checklist_preview_items: show items
+  label_simple_checklist_copy_to_project: Copy to project
+  label_simple_checklist_enable_toggle: Enable checklist for this issue
+  label_simple_checklist_default_short: "default: %{name}"
+  label_simple_checklist_template_item_locked_hint: "From template — can only be edited in template settings"
+  error_simple_checklist_template_item_locked: "cannot be modified or deleted because it belongs to a template"
+  error_simple_checklist_cannot_close_required: "Cannot close issue: %{count} required checklist item(s) are not completed yet."
+  label_simple_checklist_block_none: Disabled
+  label_simple_checklist_block_all: Block if any item is undone
+  label_simple_checklist_block_required: Block only if required (*) items are undone
+  label_simple_checklist_required: Required item
+  label_simple_checklist_assignee_short: "— Assignee —"
+  label_simple_checklist_color: Color
+  label_simple_checklist_color_default: Default
+  label_simple_checklist_color_navy: Navy
+  label_simple_checklist_color_mint: Mint
+  label_simple_checklist_color_gold: Gold
+  label_simple_checklist_color_red: Red
+  label_simple_checklist_color_violet: Violet
+  label_simple_checklist_color_slate: Slate
+  label_simple_checklist_bulk_paste: Paste list
+  text_simple_checklist_bulk_paste_hint: "One item per line. Prefix with '## ' for a section, '! ' for required, optional '[#3E8E8B]' at end for color."
+  label_simple_checklist_my_items: My checklist items
+  label_simple_checklist_item_plural: Checklist items
+  label_simple_checklist_convert_to_subtask: Convert to subtask
+  text_simple_checklist_confirm_subtask: Create a child subtask from this checklist item?
+  error_simple_checklist_assignee_not_member: must be a member of the project
+  error_simple_checklist_item_due_after_section: "Checklist item \"%{item}\" due date cannot exceed its section \"%{section}\" due date (%{date})."
+  label_simple_checklist_bulk_assign: Bulk assign
+  label_simple_checklist_bulk_force: Overwrite existing
+  label_simple_checklist_bulk_apply: Assign selected
+  label_simple_checklist_select_for_bulk: Select for bulk assignment
+
+  label_simple_checklist_statuses_global: "Global checklist statuses"
+  text_simple_checklist_statuses_global_hint: "Global statuses can be attached to individual projects in Project Settings -> Checklists."
+  label_simple_checklist_statuses_project: "Project checklist statuses"
+  label_simple_checklist_statuses_bind_global: "Attach global statuses to this project"
+  label_simple_checklist_statuses_project_own: "Project-specific statuses"
+  label_simple_checklist_status_new: "New status name..."
+  label_simple_checklist_status_is_closed: "Marks item as done"
+  error_simple_checklist_status_not_in_project: "is not enabled for this project"
+  label_simple_checklist_filter_mine: "Mine"
+  label_simple_checklist_filter_unassigned: "Unassigned"
+  label_simple_checklist_filter_open: "Open"
+
+  label_simple_checklist_comments: "Comments"
+  label_simple_checklist_attachments: "Files"
+  label_simple_checklist_add_comment_placeholder: "Write a comment..."
+  label_simple_checklist_upload_file: "Attach"
+  error_simple_checklist_file_missing: "Please select a file to upload"
+
+  label_simple_checklist_color_clear: "Reset color"
+  error_simple_checklist_section_due_before_item: "Section due date cannot be earlier than the latest item due date (%{date})."
+  error_simple_checklist_item_due_after_section_live: "Item due date cannot be later than its section due date (%{date})."
+
+  text_simple_checklist_journal_commented: "%{label} commented on %{item}: %{value}"
+  text_simple_checklist_journal_comment_deleted: "%{label} deleted comment on %{item}: %{value}"
+  text_simple_checklist_journal_file_added: "%{label} attached file to %{item}: %{value}"
+  text_simple_checklist_journal_file_deleted: "%{label} deleted file from %{item}: %{value}"
+  label_simple_checklist_file_restrictions: "Checklist file upload restrictions"
+  label_simple_checklist_allowed_extensions: "Allowed file extensions"
+  text_simple_checklist_allowed_extensions_hint: "Comma-separated list (e.g. pdf, png, jpg, docx, xlsx). Leave blank to allow all file types."
+  label_simple_checklist_max_file_size_kb: "Max file size (KB)"
+  text_simple_checklist_max_file_size_hint: "Maximum allowed limit is 1024 KB (1 MB)."
+  label_simple_checklist_file_limit_note: "Max %{max_kb} KB"
+  error_simple_checklist_file_too_large: "File size exceeds the %{max_kb} KB limit."
+  error_simple_checklist_file_type_not_allowed: "File type is not allowed for this project. Allowed: %{allowed}."
+
+  label_simple_checklist_denied_extensions: "Disallowed file extensions"
+  text_simple_checklist_allowed_extensions_override_hint: "Leave blank to inherit from global Redmine Settings -> Files. If specified, overrides global setting for this project."
+  text_simple_checklist_denied_extensions_override_hint: "Leave blank to inherit from global Redmine Settings -> Files. If specified, overrides global setting for this project."
+  label_simple_checklist_global_current: "global: %{value}"
+  error_simple_checklist_file_type_denied: "File type is disallowed for this project. Disallowed: %{denied}."
+
+  error_simple_checklist_section_locked: "Saved sections cannot be edited or deleted"
+  label_simple_checklist_section_locked_hint: "Saved section is locked from editing or deletion"
+  label_simple_checklist_cb_bulk: "Select"
+  label_simple_checklist_cb_done: "Done"
+  label_simple_checklist_cb_req: "Req"
+  label_simple_checklist_done_hint: "Mark item as completed"
+
+  label_simple_checklist_project_general_settings: "Project checklist behavior & file settings"
+  label_simple_checklist_inherit_global: "Inherit global setting"
+  label_simple_checklist_setting_shift_dates: "Shift checklist dates when issue is rescheduled (Gantt)"
+  text_simple_checklist_setting_shift_dates_info: "When an issue due/start date changes (e.g. dragged on Gantt), shift all checklist item/section due dates by the same number of days."
+  label_simple_checklist_setting_enforce_due: "Limit checklist dates to issue due date"
+  text_simple_checklist_setting_enforce_due_info: "Disallow checklist section/item due dates later than the parent issue due date."
+  error_simple_checklist_item_due_after_issue: "Checklist item \"%{item}\" due date cannot exceed the issue due date (%{date})."
+  label_simple_checklist_dates_shifted_from: "checklist due dates"
+  label_simple_checklist_dates_shifted_to: "shifted by %{days} day(s) for %{count} item(s)"
+
+  label_simple_checklist_view_list: "List"
+  label_simple_checklist_view_timeline: "Timeline (Gantt)"
+  label_simple_checklist_expand_subtasks: "Subtasks (Gantt)"
+  label_simple_checklist_expand_sequential: "Link sequentially (precedes)"
+  text_simple_checklist_expand_confirm: "Create Redmine subtasks tree from this checklist (for Gantt planning)?"
+  text_simple_checklist_expanded_subtasks_log: "Expanded checklist into %{count} subtask(s) for Gantt"
+  label_simple_checklist_today: "Today"
+  label_simple_checklist_no_date: "no date"
+
+  label_simple_checklist_gantt_show: "Show checklists"

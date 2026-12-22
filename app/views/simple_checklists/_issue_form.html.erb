@@ -1,0 +1,232 @@
+<% available_templates = SimpleChecklistTemplate.visible_for(issue.project, User.current).includes(:category) %>
+<% default_tpl = issue.new_record? ? SimpleChecklistTemplate.default_for(issue.project, issue.tracker_id) : nil %>
+<% has_items = issue.simple_checklist_items.any? %>
+<% enabled = has_items || issue.simple_checklist_enabled.to_s == '1' %>
+<% assignables = issue.project ? issue.project.assignable_users.map { |u| [u.name, u.id] } : [] %>
+<% available_statuses = SimpleChecklistStatus.available_for_project(issue.project).map { |s| [s.name, s.id, s.color] } %>
+
+<div id="simple-checklist-form"
+     class="simple-checklist-form"
+     data-assignables="<%= h(assignables.to_json) %>"
+     data-statuses="<%= h(available_statuses.to_json) %>"
+     data-label-assignee="<%= l(:field_assigned_to) %>"
+     data-label-status="<%= l(:field_status) %>"
+     data-label-due="<%= l(:field_due_date) %>"
+     data-label-required="<%= l(:label_simple_checklist_required) %>"
+     data-label-cb-bulk="<%= l(:label_simple_checklist_cb_bulk) %>"
+     data-label-cb-done="<%= l(:label_simple_checklist_cb_done) %>"
+     data-label-cb-req="<%= l(:label_simple_checklist_cb_req) %>"
+     data-label-color="<%= l(:label_simple_checklist_color) %>"
+     data-label-color-clear="<%= l(:label_simple_checklist_color_clear) %>"
+     data-msg-section-before-child="<%= l(:error_simple_checklist_section_due_before_item) %>"
+     data-msg-child-after-section="<%= l(:error_simple_checklist_item_due_after_section_live) %>">
+  <p>
+    <label><%= l(:label_simple_checklist_plural) %></label>
+    <span class="simple-checklist-form__container">
+      <label class="simple-checklist-form__toggle">
+        <input type="hidden" name="issue[simple_checklist_enabled]" value="0" />
+        <input type="checkbox"
+               id="simple-checklist-enable-toggle"
+               name="issue[simple_checklist_enabled]"
+               value="1"
+               <%= 'checked="checked"' if enabled %> />
+        <span><%= l(:label_simple_checklist_enable_toggle) %></span>
+        <% if default_tpl && !has_items %>
+          <span class="sc-muted">(<%= l(:label_simple_checklist_default_short, name: default_tpl.name) %>)</span>
+        <% end %>
+      </label>
+
+      <span id="simple-checklist-form-body" class="simple-checklist-form__body" style="<%= enabled ? '' : 'display:none;' %>">
+        <% if default_tpl && !has_items %>
+          <span class="simple-checklist-form__default-hint">
+            <%= l(:text_simple_checklist_default_will_apply, name: default_tpl.name) %>
+          </span>
+        <% end %>
+
+        <span class="sc-bulk-assign-bar" id="sc-bulk-assign-bar">
+          <span class="sc-bulk-assign-bar__title"><%= l(:label_simple_checklist_bulk_assign) %>:</span>
+          <select id="sc-bulk-assignee" class="sc-form-mini-select">
+            <option value=""><%= l(:label_simple_checklist_assignee_short) %></option>
+            <% assignables.each do |u_name, u_id| %>
+              <option value="<%= u_id %>"><%= u_name %></option>
+            <% end %>
+          </select>
+          <% if available_statuses.any? %>
+            <select id="sc-bulk-status" class="sc-form-mini-select">
+              <option value=""><%= l(:field_status) %></option>
+              <% available_statuses.each do |s_name, s_id, _s_color| %>
+                <option value="<%= s_id %>"><%= s_name %></option>
+              <% end %>
+            </select>
+          <% end %>
+          <input type="date" id="sc-bulk-due" class="sc-form-mini-date" title="<%= l(:field_due_date) %>" />
+          <label class="sc-bulk-color-wrap" title="<%= l(:label_simple_checklist_color) %>">
+            <input type="checkbox" id="sc-bulk-color-enabled" value="1" />
+            <input type="color" id="sc-bulk-color" value="#3e8e8b" class="sc-form-color-picker" />
+          </label>
+          <label class="sc-bulk-force-label">
+            <input type="checkbox" id="sc-bulk-force" value="1" />
+            <span><%= l(:label_simple_checklist_bulk_force) %></span>
+          </label>
+          <button type="button" id="sc-bulk-assign-apply" class="simple-checklist__add-btn simple-checklist__add-btn--secondary">
+            <%= l(:label_simple_checklist_bulk_apply) %>
+          </button>
+        </span>
+
+        <span id="sc-applied-templates" class="sc-applied-templates" style="display:none;"
+              data-label-up="<%= l(:label_simple_checklist_move_up) %>"
+              data-label-down="<%= l(:label_simple_checklist_move_down) %>"
+              data-label-remove="<%= l(:button_delete) %>"></span>
+
+        <span class="sc-form-legend">
+          <span>&#9745; <strong><%= l(:label_simple_checklist_cb_bulk) %></strong> — <%= l(:label_simple_checklist_select_for_bulk) %></span>
+          <span>&#9745; <strong><%= l(:label_simple_checklist_cb_done) %></strong> — <%= l(:label_simple_checklist_done_hint) %></span>
+          <span>&#9745; <strong><%= l(:label_simple_checklist_cb_req) %>*</strong> — <%= l(:label_simple_checklist_required) %></span>
+        </span>
+
+        <span id="simple-checklist-form-rows" class="simple-checklist-form__rows">
+          <% form_items = issue.persisted? ? issue.simple_checklist_items.ordered : issue.simple_checklist_items %>
+          <% form_items.each_with_index do |item, idx| %>
+            <% locked_template = item.from_template? %>
+            <% locked_section = item.is_section? && item.persisted? %>
+            <% locked = locked_template || locked_section %>
+            <span class="simple-checklist-form__row <%= item.is_section? ? 'is-section' : '' %> <%= locked ? 'is-locked' : '' %> <%= item.color.present? ? 'has-color' : '' %>"
+                  <%= "data-template-id=\"#{item.source_template_id}\"".html_safe if locked_template %>
+                  <%= 'draggable="true"'.html_safe unless locked %>
+                  <% if item.color.present? %>style="--sc-item-color: <%= item.color %>;"<% end %>>
+              <label class="sc-cb-label sc-cb-label--bulk" title="<%= l(:label_simple_checklist_select_for_bulk) %>">
+                <input type="checkbox" class="sc-bulk-select" />
+                <span><%= l(:label_simple_checklist_cb_bulk) %></span>
+              </label>
+              <% unless locked %>
+                <span class="simple-checklist__handle sc-form-handle">&#8942;&#8942;</span>
+              <% end %>
+              <% if item.persisted? %>
+                <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][id]" value="<%= item.id %>" />
+              <% end %>
+              <% if locked_template %>
+                <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][source_template_id]" value="<%= item.source_template_id %>" />
+              <% end %>
+              <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][is_section]" value="<%= item.is_section? ? '1' : '0' %>" />
+              <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][position]" value="<%= idx + 1 %>" class="sc-form-pos" />
+              <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][_destroy]" value="0" class="sc-form-destroy" />
+              <% unless item.is_section? %>
+                <label class="sc-cb-label sc-cb-label--done" title="<%= l(:label_simple_checklist_done_hint) %>">
+                  <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][is_done]" value="0" />
+                  <input type="checkbox" name="issue[simple_checklist_items_attributes][<%= idx %>][is_done]" value="1" <%= 'checked="checked"' if item.is_done? %> />
+                  <span><%= l(:label_simple_checklist_cb_done) %></span>
+                </label>
+              <% else %>
+                <span class="simple-checklist-form__badge"><%= l(:label_simple_checklist_section) %></span>
+              <% end %>
+              <input type="text"
+                     name="issue[simple_checklist_items_attributes][<%= idx %>][subject]"
+                     value="<%= item.subject %>"
+                     class="simple-checklist-form__input <%= locked ? 'is-readonly' : '' %>"
+                     maxlength="512"
+                     <%= 'readonly' if locked %> />
+
+              <% unless item.is_section? %>
+                <label class="sc-cb-label sc-form-req-label" title="<%= l(:label_simple_checklist_required) %>">
+                  <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][is_required]" value="0" />
+                  <input type="checkbox" name="issue[simple_checklist_items_attributes][<%= idx %>][is_required]" value="1" <%= 'checked="checked"' if item.is_required? %> />
+                  <span><%= l(:label_simple_checklist_cb_req) %>*</span>
+                </label>
+              <% end %>
+
+              <select name="issue[simple_checklist_items_attributes][<%= idx %>][assigned_to_id]" class="sc-form-mini-select sc-form-assignee" title="<%= l(:field_assigned_to) %>">
+                <option value=""><%= l(:label_simple_checklist_assignee_short) %></option>
+                <% assignables.each do |u_name, u_id| %>
+                  <option value="<%= u_id %>" <%= 'selected="selected"' if item.assigned_to_id == u_id %>><%= u_name %></option>
+                <% end %>
+              </select>
+              <% if available_statuses.any? %>
+                <select name="issue[simple_checklist_items_attributes][<%= idx %>][status_id]" class="sc-form-mini-select sc-form-status" title="<%= l(:field_status) %>">
+                  <option value=""><%= l(:field_status) %></option>
+                  <% available_statuses.each do |s_name, s_id, _s_color| %>
+                    <option value="<%= s_id %>" <%= 'selected="selected"' if item.status_id == s_id %>><%= s_name %></option>
+                  <% end %>
+                </select>
+              <% end %>
+              <input type="date"
+                     name="issue[simple_checklist_items_attributes][<%= idx %>][due_date]"
+                     value="<%= item.due_date&.iso8601 %>"
+                     class="sc-form-mini-date sc-form-due"
+                     title="<%= l(:field_due_date) %>" />
+
+              <span class="sc-color-picker-wrap <%= item.color.present? ? 'has-custom-color' : '' %>">
+                <input type="hidden"
+                       name="issue[simple_checklist_items_attributes][<%= idx %>][color]"
+                       value="<%= item.color %>"
+                       class="sc-form-color-val" />
+                <input type="color"
+                       value="<%= item.color.presence || '#00205b' %>"
+                       class="sc-form-color-picker"
+                       title="<%= l(:label_simple_checklist_color) %>" />
+                <button type="button"
+                        class="sc-form-color-clear"
+                        title="<%= l(:label_simple_checklist_color_clear) %>"
+                        style="<%= item.color.present? ? '' : 'display:none;' %>">&times;</button>
+              </span>
+
+              <% if locked %>
+                <span class="simple-checklist-form__lock" title="<%= locked_template ? l(:label_simple_checklist_template_item_locked_hint) : l(:label_simple_checklist_section_locked_hint) %>">&#128274;</span>
+              <% else %>
+                <span class="simple-checklist-form__row-actions">
+                  <button type="button" class="simple-checklist-form__move sc-row-up" title="<%= l(:label_simple_checklist_move_up) %>">&#8593;</button>
+                  <button type="button" class="simple-checklist-form__move sc-row-down" title="<%= l(:label_simple_checklist_move_down) %>">&#8595;</button>
+                  <button type="button" class="simple-checklist-form__remove" title="<%= l(:button_delete) %>">&times;</button>
+                </span>
+              <% end %>
+            </span>
+          <% end %>
+        </span>
+
+        <span class="simple-checklist-form__controls">
+          <button type="button"
+                  id="simple-checklist-form-add-item"
+                  class="simple-checklist__add-btn"
+                  data-section-label="<%= l(:label_simple_checklist_section) %>"
+                  data-locked-hint="<%= l(:label_simple_checklist_template_item_locked_hint) %>"
+                  data-label-up="<%= l(:label_simple_checklist_move_up) %>"
+                  data-label-down="<%= l(:label_simple_checklist_move_down) %>"
+                  data-placeholder-item="<%= l(:label_simple_checklist_add_placeholder) %>"
+                  data-placeholder-section="<%= l(:label_simple_checklist_section_placeholder) %>">
+            + <%= l(:label_simple_checklist_add_item) %>
+          </button>
+          <button type="button"
+                  id="simple-checklist-form-add-section"
+                  class="simple-checklist__add-btn simple-checklist__add-btn--secondary">
+            + <%= l(:label_simple_checklist_add_section) %>
+          </button>
+          <button type="button"
+                  id="simple-checklist-form-bulk-toggle"
+                  class="simple-checklist__add-btn simple-checklist__add-btn--secondary">
+            <%= l(:label_simple_checklist_bulk_paste) %>
+          </button>
+          <% if available_templates.any? %>
+            <select id="simple-checklist-form-template-select" class="simple-checklist__select">
+              <option value=""><%= l(:label_simple_checklist_select_template) %></option>
+              <% available_templates.each do |tpl| %>
+                <option value="<%= tpl.id %>" data-items="<%= h(tpl.parsed_items.to_json) %>">
+                  <%= tpl.category ? "[#{tpl.category.name}] #{tpl.name}" : tpl.name %>
+                </option>
+              <% end %>
+            </select>
+            <button type="button" id="simple-checklist-form-apply-template" class="simple-checklist__add-btn simple-checklist__add-btn--secondary">
+              <%= l(:label_simple_checklist_apply_template) %>
+            </button>
+          <% end %>
+        </span>
+
+        <span id="sc-bulk-paste-box" class="sc-bulk-paste-box" style="display:none;">
+          <textarea id="sc-bulk-paste-text" rows="5" class="sc-bulk-paste-textarea" placeholder="<%= l(:text_simple_checklist_bulk_paste_hint) %>"></textarea>
+          <span class="simple-checklist-form__controls">
+            <button type="button" id="sc-bulk-paste-apply" class="simple-checklist__add-btn"><%= l(:button_add) %></button>
+            <button type="button" id="sc-bulk-paste-cancel" class="simple-checklist__add-btn simple-checklist__add-btn--secondary"><%= l(:button_cancel) %></button>
+          </span>
+        </span>
+      </span>
+    </span>
+  </p>
+</div>
