@@ -280,6 +280,62 @@
                      id: 'sc_proj_enforce_due' %>
       <em class="info"><%= l(:text_simple_checklist_setting_enforce_due_info) %></em>
     </p>
+    <p>
+      <label for="sc_proj_show_tpl_label"><%= l(:label_simple_checklist_setting_show_tpl_label) %></label>
+      <%= select_tag 'simple_checklist_project_setting[show_template_label]',
+                     options_for_select(bool_opts, file_setting.show_template_label.to_s),
+                     id: 'sc_proj_show_tpl_label' %>
+      <em class="info"><%= l(:text_simple_checklist_setting_show_tpl_label_info) %></em>
+    </p>
+    <p>
+      <label for="sc_proj_require_comment"><%= l(:label_simple_checklist_setting_require_comment) %></label>
+      <%= select_tag 'simple_checklist_project_setting[require_comment_on_edit]',
+                     options_for_select(bool_opts, file_setting.require_comment_on_edit.to_s),
+                     id: 'sc_proj_require_comment' %>
+      <em class="info"><%= l(:text_simple_checklist_setting_require_comment_info) %></em>
+    </p>
+    <p>
+      <label for="sc_max_item_length"><%= l(:label_simple_checklist_max_item_length) %></label>
+      <input type="number"
+             id="sc_max_item_length"
+             name="simple_checklist_project_setting[max_item_length]"
+             value="<%= file_setting.effective_max_item_length %>"
+             min="10"
+             max="512" />
+      <em class="info"><%= l(:text_simple_checklist_max_length_hint) %></em>
+    </p>
+    <p>
+      <label for="sc_max_section_length"><%= l(:label_simple_checklist_max_section_length) %></label>
+      <input type="number"
+             id="sc_max_section_length"
+             name="simple_checklist_project_setting[max_section_length]"
+             value="<%= file_setting.effective_max_section_length %>"
+             min="10"
+             max="512" />
+      <em class="info"><%= l(:text_simple_checklist_max_length_hint) %></em>
+    </p>
+    <p>
+      <label for="sc_comments_per_page"><%= l(:label_simple_checklist_comments_per_page) %></label>
+      <input type="number"
+             id="sc_comments_per_page"
+             name="simple_checklist_project_setting[comments_per_page]"
+             value="<%= file_setting.comments_per_page %>"
+             placeholder="<%= SimpleChecklists::Config.comments_per_page(nil) %>"
+             min="1"
+             max="50" />
+      <em class="info"><%= l(:text_simple_checklist_per_page_override_hint, val: SimpleChecklists::Config.comments_per_page(nil)) %></em>
+    </p>
+    <p>
+      <label for="sc_files_per_page"><%= l(:label_simple_checklist_files_per_page) %></label>
+      <input type="number"
+             id="sc_files_per_page"
+             name="simple_checklist_project_setting[files_per_page]"
+             value="<%= file_setting.files_per_page %>"
+             placeholder="<%= SimpleChecklists::Config.files_per_page(nil) %>"
+             min="1"
+             max="50" />
+      <em class="info"><%= l(:text_simple_checklist_per_page_override_hint, val: SimpleChecklists::Config.files_per_page(nil)) %></em>
+    </p>
     <hr />
     <p>
       <label for="sc_allowed_extensions"><%= l(:label_simple_checklist_allowed_extensions) %></label>

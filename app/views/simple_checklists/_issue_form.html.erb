@@ -4,11 +4,18 @@
 <% enabled = has_items || issue.simple_checklist_enabled.to_s == '1' %>
 <% assignables = issue.project ? issue.project.assignable_users.map { |u| [u.name, u.id] } : [] %>
 <% available_statuses = SimpleChecklistStatus.available_for_project(issue.project).map { |s| [s.name, s.id, s.color] } %>
+<% proj_setting = SimpleChecklistProjectSetting.for_project(issue.project) %>
+<% max_item_len = proj_setting.effective_max_item_length %>
+<% max_sec_len = proj_setting.effective_max_section_length %>
+<% show_tpl_label = SimpleChecklists::Config.show_template_label?(issue.project) %>
 
 <div id="simple-checklist-form"
      class="simple-checklist-form"
      data-assignables="<%= h(assignables.to_json) %>"
      data-statuses="<%= h(available_statuses.to_json) %>"
+     data-max-item-length="<%= max_item_len %>"
+     data-max-section-length="<%= max_sec_len %>"
+     data-show-template-label="<%= show_tpl_label ? '1' : '0' %>"
      data-label-assignee="<%= l(:field_assigned_to) %>"
      data-label-status="<%= l(:field_status) %>"
      data-label-due="<%= l(:field_due_date) %>"
@@ -18,6 +25,11 @@
      data-label-cb-req="<%= l(:label_simple_checklist_cb_req) %>"
      data-label-color="<%= l(:label_simple_checklist_color) %>"
      data-label-color-clear="<%= l(:label_simple_checklist_color_clear) %>"
+     data-label-lock-toggle="<%= l(:label_simple_checklist_lock_toggle) %>"
+     data-label-lock-short="<%= l(:label_simple_checklist_lock_short) %>"
+     data-label-unlock-short="<%= l(:label_simple_checklist_unlock_short) %>"
+     data-msg-confirm-delete="<%= l(:text_simple_checklist_confirm_delete) %>"
+     data-msg-confirm-delete-named="<%= l(:text_simple_checklist_confirm_delete_named) %>"
      data-msg-section-before-child="<%= l(:error_simple_checklist_section_due_before_item) %>"
      data-msg-child-after-section="<%= l(:error_simple_checklist_item_due_after_section_live) %>">
   <p>
@@ -80,26 +92,32 @@
 
         <span class="sc-form-legend">
           <span>&#9745; <strong><%= l(:label_simple_checklist_cb_bulk) %></strong> — <%= l(:label_simple_checklist_select_for_bulk) %></span>
-          <span>&#9745; <strong><%= l(:label_simple_checklist_cb_done) %></strong> — <%= l(:label_simple_checklist_done_hint) %></span>
-          <span>&#9745; <strong><%= l(:label_simple_checklist_cb_req) %>*</strong> — <%= l(:label_simple_checklist_required) %></span>
+          <span>&#9745; <strong>&#10003;</strong> — <%= l(:label_simple_checklist_done_hint) %></span>
+          <span>&#9745; <strong>!</strong> — <%= l(:label_simple_checklist_required) %></span>
+          <span>&#128275;/&#128274; <%= l(:label_simple_checklist_lock_legend) %></span>
+          <% if issue.persisted? && SimpleChecklists::Config.require_comment_on_edit?(issue.project) %>
+            <span style="color:#9e1c1c;">&#128172; <strong><%= l(:text_simple_checklist_comment_required_hint) %></strong></span>
+          <% end %>
         </span>
 
         <span id="simple-checklist-form-rows" class="simple-checklist-form__rows">
-          <% form_items = issue.persisted? ? issue.simple_checklist_items.ordered : issue.simple_checklist_items %>
+          <% form_items = issue.persisted? ? issue.simple_checklist_items.includes(:source_template).ordered : issue.simple_checklist_items %>
           <% form_items.each_with_index do |item, idx| %>
             <% locked_template = item.from_template? %>
             <% locked_section = item.is_section? && item.persisted? %>
-            <% locked = locked_template || locked_section %>
-            <span class="simple-checklist-form__row <%= item.is_section? ? 'is-section' : '' %> <%= locked ? 'is-locked' : '' %> <%= item.color.present? ? 'has-color' : '' %>"
+            <% system_locked = locked_template || locked_section %>
+            <% user_locked = !system_locked && item.is_locked? %>
+            <% input_locked = system_locked || user_locked %>
+            <% color_locked = locked_template || user_locked %>
+            <span class="simple-checklist-form__row <%= item.is_section? ? 'is-section' : '' %> <%= system_locked ? 'is-locked' : '' %> <%= user_locked ? 'is-user-locked' : '' %> <%= locked_template ? 'is-template-locked' : '' %> <%= item.color.present? ? 'has-color' : '' %>"
                   <%= "data-template-id=\"#{item.source_template_id}\"".html_safe if locked_template %>
-                  <%= 'draggable="true"'.html_safe unless locked %>
+                  <%= 'draggable="true"'.html_safe unless (system_locked || user_locked) %>
                   <% if item.color.present? %>style="--sc-item-color: <%= item.color %>;"<% end %>>
-              <label class="sc-cb-label sc-cb-label--bulk" title="<%= l(:label_simple_checklist_select_for_bulk) %>">
+              <label class="sc-cb-label sc-cb-label--bulk sc-lockable-ctrl" title="<%= l(:label_simple_checklist_select_for_bulk) %>">
                 <input type="checkbox" class="sc-bulk-select" />
-                <span><%= l(:label_simple_checklist_cb_bulk) %></span>
               </label>
-              <% unless locked %>
-                <span class="simple-checklist__handle sc-form-handle">&#8942;&#8942;</span>
+              <% unless system_locked %>
+                <span class="simple-checklist__handle sc-form-handle sc-lockable-ctrl">&#8942;&#8942;</span>
               <% end %>
               <% if item.persisted? %>
                 <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][id]" value="<%= item.id %>" />
@@ -108,13 +126,14 @@
                 <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][source_template_id]" value="<%= item.source_template_id %>" />
               <% end %>
               <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][is_section]" value="<%= item.is_section? ? '1' : '0' %>" />
+              <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][is_locked]" value="<%= item.is_locked? ? '1' : '0' %>" class="sc-form-lock-val" />
               <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][position]" value="<%= idx + 1 %>" class="sc-form-pos" />
               <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][_destroy]" value="0" class="sc-form-destroy" />
               <% unless item.is_section? %>
-                <label class="sc-cb-label sc-cb-label--done" title="<%= l(:label_simple_checklist_done_hint) %>">
+                <label class="sc-cb-label sc-cb-label--done sc-lockable-ctrl" title="<%= l(:label_simple_checklist_done_hint) %>">
                   <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][is_done]" value="0" />
                   <input type="checkbox" name="issue[simple_checklist_items_attributes][<%= idx %>][is_done]" value="1" <%= 'checked="checked"' if item.is_done? %> />
-                  <span><%= l(:label_simple_checklist_cb_done) %></span>
+                  <span class="sc-cb-icon">&#10003;</span>
                 </label>
               <% else %>
                 <span class="simple-checklist-form__badge"><%= l(:label_simple_checklist_section) %></span>
@@ -122,26 +141,26 @@
               <input type="text"
                      name="issue[simple_checklist_items_attributes][<%= idx %>][subject]"
                      value="<%= item.subject %>"
-                     class="simple-checklist-form__input <%= locked ? 'is-readonly' : '' %>"
-                     maxlength="512"
-                     <%= 'readonly' if locked %> />
+                     class="simple-checklist-form__input sc-lockable-ctrl <%= input_locked ? 'is-readonly' : '' %>"
+                     maxlength="<%= item.is_section? ? max_sec_len : max_item_len %>"
+                     <%= 'readonly' if input_locked %> />
 
               <% unless item.is_section? %>
-                <label class="sc-cb-label sc-form-req-label" title="<%= l(:label_simple_checklist_required) %>">
+                <label class="sc-cb-label sc-form-req-label sc-lockable-ctrl" title="<%= l(:label_simple_checklist_required) %>">
                   <input type="hidden" name="issue[simple_checklist_items_attributes][<%= idx %>][is_required]" value="0" />
                   <input type="checkbox" name="issue[simple_checklist_items_attributes][<%= idx %>][is_required]" value="1" <%= 'checked="checked"' if item.is_required? %> />
-                  <span><%= l(:label_simple_checklist_cb_req) %>*</span>
+                  <span class="sc-cb-icon sc-cb-icon--req">!</span>
                 </label>
               <% end %>
 
-              <select name="issue[simple_checklist_items_attributes][<%= idx %>][assigned_to_id]" class="sc-form-mini-select sc-form-assignee" title="<%= l(:field_assigned_to) %>">
+              <select name="issue[simple_checklist_items_attributes][<%= idx %>][assigned_to_id]" class="sc-form-mini-select sc-form-assignee sc-lockable-ctrl" title="<%= l(:field_assigned_to) %>">
                 <option value=""><%= l(:label_simple_checklist_assignee_short) %></option>
                 <% assignables.each do |u_name, u_id| %>
                   <option value="<%= u_id %>" <%= 'selected="selected"' if item.assigned_to_id == u_id %>><%= u_name %></option>
                 <% end %>
               </select>
               <% if available_statuses.any? %>
-                <select name="issue[simple_checklist_items_attributes][<%= idx %>][status_id]" class="sc-form-mini-select sc-form-status" title="<%= l(:field_status) %>">
+                <select name="issue[simple_checklist_items_attributes][<%= idx %>][status_id]" class="sc-form-mini-select sc-form-status sc-lockable-ctrl" title="<%= l(:field_status) %>">
                   <option value=""><%= l(:field_status) %></option>
                   <% available_statuses.each do |s_name, s_id, _s_color| %>
                     <option value="<%= s_id %>" <%= 'selected="selected"' if item.status_id == s_id %>><%= s_name %></option>
@@ -151,10 +170,10 @@
               <input type="date"
                      name="issue[simple_checklist_items_attributes][<%= idx %>][due_date]"
                      value="<%= item.due_date&.iso8601 %>"
-                     class="sc-form-mini-date sc-form-due"
+                     class="sc-form-mini-date sc-form-due sc-lockable-ctrl"
                      title="<%= l(:field_due_date) %>" />
 
-              <span class="sc-color-picker-wrap <%= item.color.present? ? 'has-custom-color' : '' %>">
+              <span class="sc-color-picker-wrap sc-lockable-ctrl <%= item.color.present? ? 'has-custom-color' : '' %> <%= color_locked ? 'is-color-locked' : '' %>">
                 <input type="hidden"
                        name="issue[simple_checklist_items_attributes][<%= idx %>][color]"
                        value="<%= item.color %>"
@@ -166,16 +185,29 @@
                 <button type="button"
                         class="sc-form-color-clear"
                         title="<%= l(:label_simple_checklist_color_clear) %>"
-                        style="<%= item.color.present? ? '' : 'display:none;' %>">&times;</button>
+                        style="<%= item.color.present? && !color_locked ? '' : 'display:none;' %>">&times;</button>
               </span>
 
-              <% if locked %>
+              <% if system_locked %>
+                <% if show_tpl_label && locked_template && item.source_template %>
+                  <span class="sc-tpl-row-badge" title="<%= l(:label_simple_checklist_template_tag) %>: <%= item.source_template.name %>">&#128203; <%= item.source_template.name %></span>
+                <% end %>
                 <span class="simple-checklist-form__lock" title="<%= locked_template ? l(:label_simple_checklist_template_item_locked_hint) : l(:label_simple_checklist_section_locked_hint) %>">&#128274;</span>
               <% else %>
-                <span class="simple-checklist-form__row-actions">
-                  <button type="button" class="simple-checklist-form__move sc-row-up" title="<%= l(:label_simple_checklist_move_up) %>">&#8593;</button>
-                  <button type="button" class="simple-checklist-form__move sc-row-down" title="<%= l(:label_simple_checklist_move_down) %>">&#8595;</button>
-                  <button type="button" class="simple-checklist-form__remove" title="<%= l(:button_delete) %>">&times;</button>
+                <span class="sc-row-menu-wrap">
+                  <button type="button"
+                          class="sc-form-lock-badge sc-form-lock-btn <%= user_locked ? 'is-user-locked' : '' %>"
+                          title="<%= l(:label_simple_checklist_lock_toggle) %>"
+                          style="<%= user_locked ? '' : 'display:none;' %>">&#128274;</button>
+                  <button type="button" class="sc-row-menu-btn" title="<%= l(:button_edit) %>">&#8942;</button>
+                  <span class="sc-row-menu" style="display:none;">
+                    <button type="button" class="sc-row-menu__item sc-row-up">&#8593; <%= l(:label_simple_checklist_move_up) %></button>
+                    <button type="button" class="sc-row-menu__item sc-row-down">&#8595; <%= l(:label_simple_checklist_move_down) %></button>
+                    <button type="button" class="sc-row-menu__item sc-form-lock-btn <%= user_locked ? 'is-user-locked' : '' %>">
+                      <%= user_locked ? '&#128275;'.html_safe : '&#128274;'.html_safe %> <%= user_locked ? l(:label_simple_checklist_unlock_short) : l(:label_simple_checklist_lock_short) %>
+                    </button>
+                    <button type="button" class="sc-row-menu__item sc-row-menu__item--danger simple-checklist-form__remove">&times; <%= l(:button_delete) %></button>
+                  </span>
                 </span>
               <% end %>
             </span>

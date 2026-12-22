@@ -37,6 +37,50 @@
   <em class="info"><%= l(:text_simple_checklist_setting_enforce_due_info) %></em>
 </p>
 
+<p>
+  <label for="settings_show_template_label"><%= l(:label_simple_checklist_setting_show_tpl_label) %></label>
+  <%= hidden_field_tag 'settings[show_template_label]', '0' %>
+  <%= check_box_tag 'settings[show_template_label]', '1', @settings['show_template_label'] != '0' %>
+  <em class="info"><%= l(:text_simple_checklist_setting_show_tpl_label_info) %></em>
+</p>
+
+<p>
+  <label for="settings_require_comment_on_edit"><%= l(:label_simple_checklist_setting_require_comment) %></label>
+  <%= hidden_field_tag 'settings[require_comment_on_edit]', '0' %>
+  <%= check_box_tag 'settings[require_comment_on_edit]', '1', @settings['require_comment_on_edit'] != '0' %>
+  <em class="info"><%= l(:text_simple_checklist_setting_require_comment_info) %></em>
+</p>
+
+<p>
+  <label for="settings_max_item_length"><%= l(:label_simple_checklist_max_item_length) %></label>
+  <%= number_field_tag 'settings[max_item_length]', @settings['max_item_length'].presence || 512, min: 10, max: 512 %>
+  <em class="info"><%= l(:text_simple_checklist_max_length_hint) %></em>
+</p>
+
+<p>
+  <label for="settings_max_section_length"><%= l(:label_simple_checklist_max_section_length) %></label>
+  <%= number_field_tag 'settings[max_section_length]', @settings['max_section_length'].presence || 512, min: 10, max: 512 %>
+  <em class="info"><%= l(:text_simple_checklist_max_length_hint) %></em>
+</p>
+
+<p>
+  <label for="settings_max_file_size_kb"><%= l(:label_simple_checklist_max_file_size_kb) %></label>
+  <%= number_field_tag 'settings[max_file_size_kb]', @settings['max_file_size_kb'].presence || 1024, min: 1, max: 1024 %>
+  <em class="info"><%= l(:text_simple_checklist_max_file_size_hint) %></em>
+</p>
+
+<p>
+  <label for="settings_comments_per_page"><%= l(:label_simple_checklist_comments_per_page) %></label>
+  <%= number_field_tag 'settings[comments_per_page]', @settings['comments_per_page'].presence || 6, min: 1, max: 50 %>
+  <em class="info"><%= l(:text_simple_checklist_per_page_hint) %></em>
+</p>
+
+<p>
+  <label for="settings_files_per_page"><%= l(:label_simple_checklist_files_per_page) %></label>
+  <%= number_field_tag 'settings[files_per_page]', @settings['files_per_page'].presence || 6, min: 1, max: 50 %>
+  <em class="info"><%= l(:text_simple_checklist_per_page_hint) %></em>
+</p>
+
 <hr />
 
 <% global_templates = SimpleChecklistTemplate.where(project_id: nil).includes(:category, :tracker).ordered %>

@@ -159,3 +159,33 @@ uk:
   label_simple_checklist_no_date: "без дати"
 
   label_simple_checklist_gantt_show: "Показувати чек-листи"
+
+  text_simple_checklist_confirm_delete: "Ви впевнені, що хочете видалити цей пункт чек-листа?"
+  label_simple_checklist_lock_toggle: "Заблокувати / розблокувати від випадкового видалення"
+  label_simple_checklist_lock_legend: "Замок від випадкового видалення"
+  error_simple_checklist_item_user_locked: "Пункт заблоковано замком. Зніміть замок перед редагуванням або видаленням."
+
+  label_simple_checklist_lock_short: "Заблокувати"
+  label_simple_checklist_unlock_short: "Розблокувати"
+  text_simple_checklist_confirm_delete_named: "Ви впевнені, що хочете видалити «%{subject}»?"
+  label_simple_checklist_max_item_length: "Макс. довжина пункту (символів)"
+  label_simple_checklist_max_section_length: "Макс. довжина розділу (символів)"
+  text_simple_checklist_max_length_hint: "Діапазон: від 10 до 512 символів (за замовчуванням 512)"
+
+  label_simple_checklist_setting_show_tpl_label: "Показувати підпис шаблону в списках"
+  text_simple_checklist_setting_show_tpl_label_info: "Відображати назву шаблону біля розділів і пунктів, доданих із шаблону."
+  label_simple_checklist_template_tag: "Шаблон"
+  label_simple_checklist_text_mode: "Текстовий режим"
+  label_simple_checklist_visual_mode: "Візуальний редактор"
+
+  label_simple_checklist_setting_require_comment: "Вимагати коментар при редагуванні чек-листа"
+  text_simple_checklist_setting_require_comment_info: "При зміні чек-листа в існуючій задачі необхідно заповнити поле «Коментар»."
+  error_simple_checklist_comment_required: "Для збереження змін у чек-листі необхідно додати коментар до задачі."
+  text_simple_checklist_comment_required_hint: "При зміні чек-листа обов'язково додайте коментар"
+
+  label_simple_checklist_comments_per_page: "Коментарів на сторінку"
+  label_simple_checklist_files_per_page: "Файлів на сторінку"
+  text_simple_checklist_per_page_hint: "Кількість елементів на одній сторінці у зворотному порядку (1..50, за замовчуванням 6)."
+  text_simple_checklist_per_page_override_hint: "Порожньо = успадковувати глобальне (зараз: %{val})."
+  label_simple_checklist_unread_comments: "Нові коментарі"
+  label_simple_checklist_unread_files: "Нові файли"

@@ -25,6 +25,7 @@ module SimpleChecklists
         before_validation :inherit_sc_section_assignee_and_due_date
         validate :validate_simple_checklist_section_due_dates
         validate :validate_simple_checklist_against_issue_due_date
+        validate :validate_simple_checklist_comment_required, on: :update
         validate :validate_simple_checklist_before_closing
         before_save :record_simple_checklist_form_changes
         after_create :apply_default_simple_checklist_template
@@ -46,6 +47,7 @@ module SimpleChecklists
               is_done: false,
               is_section: item.is_section,
               is_required: item.is_required,
+              is_locked: item.is_locked,
               color: item.color,
               assigned_to_id: item.assigned_to_id,
               due_date: item.due_date,
@@ -181,6 +183,22 @@ module SimpleChecklists
               date: due_date.iso8601
             )
           )
+        end
+      end
+
+      def validate_simple_checklist_comment_required
+        return unless persisted?
+        return unless project&.module_enabled?(:simple_checklists)
+        return unless SimpleChecklists::Config.require_comment_on_edit?(project)
+
+        checklist_changed = simple_checklist_items.any? do |item|
+          item.new_record? || item.marked_for_destruction? || item.changed?
+        end
+        return unless checklist_changed
+
+        notes_text = ((respond_to?(:notes) ? notes : nil).presence || current_journal&.notes).to_s.strip
+        if notes_text.blank?
+          errors.add(:base, I18n.t(:error_simple_checklist_comment_required))
         end
       end
 

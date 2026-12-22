@@ -44,8 +44,26 @@ class SimpleChecklistsController < ApplicationController
       return
     end
 
-    @item.update!(is_done: !@item.is_done?)
+    new_done = !@item.is_done?
+    old_assignee_name = @item.assigned_to&.name || '—'
+    reassigned = false
+    if new_done && User.current.logged? && @item.assigned_to_id != User.current.id &&
+       @project.assignable_users.any? { |u| u.id == User.current.id }
+      @item.assigned_to_id = User.current.id
+      reassigned = true
+    end
+
+    @item.is_done = new_done
+    @item.save!
     @issue.sync_done_ratio_from_checklist!
+    if reassigned
+      SimpleChecklists::JournalLogger.log_change(
+        @issue,
+        action: 'changed',
+        old_subject: "#{@item.subject} (#{l(:field_assigned_to)}: #{old_assignee_name})",
+        subject: "#{@item.subject} (#{l(:field_assigned_to)}: #{User.current.name})"
+      )
+    end
     SimpleChecklists::JournalLogger.log_change(
       @issue,
       action: @item.is_done? ? 'done' : 'undone',
@@ -57,9 +75,29 @@ class SimpleChecklistsController < ApplicationController
   def change_status
     new_status_id = params[:status_id].presence&.to_i
     old_status_name = @item.checklist_status&.name || '—'
+    old_assignee_name = @item.assigned_to&.name || '—'
+    was_done = @item.is_done?
     @item.status_id = new_status_id
+
+    reassigned = false
+    new_status = new_status_id ? SimpleChecklistStatus.find_by(id: new_status_id) : nil
+    if !@item.is_section? && new_status&.is_closed? && !was_done &&
+       User.current.logged? && @item.assigned_to_id != User.current.id &&
+       @project.assignable_users.any? { |u| u.id == User.current.id }
+      @item.assigned_to_id = User.current.id
+      reassigned = true
+    end
+
     if @item.save
       @issue.sync_done_ratio_from_checklist! unless @item.is_section?
+      if reassigned
+        SimpleChecklists::JournalLogger.log_change(
+          @issue,
+          action: 'changed',
+          old_subject: "#{@item.subject} (#{l(:field_assigned_to)}: #{old_assignee_name})",
+          subject: "#{@item.subject} (#{l(:field_assigned_to)}: #{User.current.name})"
+        )
+      end
       new_status_name = @item.checklist_status&.name || '—'
       if old_status_name != new_status_name
         SimpleChecklists::JournalLogger.log_change(
@@ -349,7 +387,7 @@ class SimpleChecklistsController < ApplicationController
           filesize: attachment.filesize,
           author_name: attachment.author&.name || '—',
           download_url: download_named_attachment_path(attachment, attachment.filename),
-          can_delete: User.current.admin? || attachment.author_id == User.current.id || User.current.allowed_to?(:edit_checklists, @project)
+          can_delete: User.current.admin? || attachment.author_id == User.current.id
         },
         attachments_count: @item.attachments.count
       }, status: :created
@@ -360,7 +398,7 @@ class SimpleChecklistsController < ApplicationController
 
   def delete_attachment
     attachment = @item.attachments.find(params[:attachment_id])
-    can_del = User.current.admin? || attachment.author_id == User.current.id || User.current.allowed_to?(:edit_checklists, @project)
+    can_del = User.current.admin? || attachment.author_id == User.current.id
     unless can_del
       render json: { error: l(:notice_not_authorized) }, status: :forbidden
       return
@@ -397,7 +435,7 @@ class SimpleChecklistsController < ApplicationController
 
   def item_params
     params.require(:simple_checklist_item).permit(
-      :subject, :is_done, :is_section, :is_required, :position, :assigned_to_id, :due_date, :color, :status_id
+      :subject, :is_done, :is_section, :is_required, :is_locked, :position, :assigned_to_id, :due_date, :color, :status_id
     )
   end
 

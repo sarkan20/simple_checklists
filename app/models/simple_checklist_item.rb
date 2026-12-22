@@ -38,6 +38,7 @@ class SimpleChecklistItem < ApplicationRecord
   validate :prevent_editing_locked_item_subject, on: :update
   validate :validate_assignee_belongs_to_project
   validate :validate_status_available_for_project
+  validate :validate_subject_length_for_project
 
   scope :ordered, -> { order(:position, :id) }
   scope :tasks, -> { where(is_section: false) }
@@ -86,6 +87,7 @@ class SimpleChecklistItem < ApplicationRecord
       is_done: is_done,
       is_section: is_section,
       is_required: is_required,
+      is_locked: is_locked,
       position: position,
       assigned_to_id: assigned_to_id,
       assigned_to_name: assigned_to&.name,
@@ -117,8 +119,8 @@ class SimpleChecklistItem < ApplicationRecord
     if is_section?
       self.is_done = false
       self.is_required = false
-    elsif status_id_changed? && checklist_status&.is_closed?
-      self.is_done = true
+    elsif status_id_changed? && checklist_status.present?
+      self.is_done = checklist_status.is_closed?
     end
   end
 
@@ -144,13 +146,36 @@ class SimpleChecklistItem < ApplicationRecord
     end
   end
 
-  def prevent_editing_locked_item_subject
-    return unless will_save_change_to_subject?
+  def validate_subject_length_for_project
+    return if subject.blank?
+    proj = issue&.project
+    return unless proj
 
+    ps = SimpleChecklistProjectSetting.for_project(proj)
+    limit = is_section? ? ps.effective_max_section_length : ps.effective_max_item_length
+    if subject.length > limit
+      errors.add(:subject, :too_long, count: limit)
+    end
+  end
+
+  def prevent_editing_locked_item_subject
     if from_template?
-      errors.add(:subject, I18n.t(:error_simple_checklist_template_item_locked))
-    elsif is_section?
+      if will_save_change_to_subject? || will_save_change_to_color?
+        errors.add(:subject, I18n.t(:error_simple_checklist_template_item_locked))
+      end
+      return
+    end
+
+    if is_section? && will_save_change_to_subject?
       errors.add(:subject, I18n.t(:error_simple_checklist_section_locked))
+      return
+    end
+
+    if is_locked? && is_locked_in_database
+      protected_changes = %w[subject color due_date assigned_to_id status_id is_required is_done]
+      if (changes_to_save.keys & protected_changes).any?
+        errors.add(:base, I18n.t(:error_simple_checklist_item_user_locked))
+      end
     end
   end
 
@@ -162,6 +187,9 @@ class SimpleChecklistItem < ApplicationRecord
       throw(:abort)
     elsif is_section?
       errors.add(:base, I18n.t(:error_simple_checklist_section_locked))
+      throw(:abort)
+    elsif is_locked?
+      errors.add(:base, I18n.t(:error_simple_checklist_item_user_locked))
       throw(:abort)
     end
   end

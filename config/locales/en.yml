@@ -159,3 +159,33 @@ en:
   label_simple_checklist_no_date: "no date"
 
   label_simple_checklist_gantt_show: "Show checklists"
+
+  text_simple_checklist_confirm_delete: "Are you sure you want to delete this checklist item?"
+  label_simple_checklist_lock_toggle: "Lock / unlock against accidental deletion"
+  label_simple_checklist_lock_legend: "Lock against accidental deletion"
+  error_simple_checklist_item_user_locked: "Item is locked. Unlock it before editing or deleting."
+
+  label_simple_checklist_lock_short: "Lock"
+  label_simple_checklist_unlock_short: "Unlock"
+  text_simple_checklist_confirm_delete_named: 'Are you sure you want to delete "%{subject}"?'
+  label_simple_checklist_max_item_length: "Max item length (characters)"
+  label_simple_checklist_max_section_length: "Max section length (characters)"
+  text_simple_checklist_max_length_hint: "Range: 10 to 512 characters (default 512)"
+
+  label_simple_checklist_setting_show_tpl_label: "Show template label in checklists"
+  text_simple_checklist_setting_show_tpl_label_info: "Display the source template name next to template-sourced sections and items."
+  label_simple_checklist_template_tag: "Template"
+  label_simple_checklist_text_mode: "Text mode"
+  label_simple_checklist_visual_mode: "Visual editor"
+
+  label_simple_checklist_setting_require_comment: "Require comment when editing checklist"
+  text_simple_checklist_setting_require_comment_info: "Require filling in the issue Notes field when modifying an existing issue's checklist."
+  error_simple_checklist_comment_required: "Please add a comment (notes) to save checklist changes."
+  text_simple_checklist_comment_required_hint: "A comment is required when modifying the checklist"
+
+  label_simple_checklist_comments_per_page: "Comments per page"
+  label_simple_checklist_files_per_page: "Files per page"
+  text_simple_checklist_per_page_hint: "Number of items per page in reverse chronological order (1..50, default 6)."
+  text_simple_checklist_per_page_override_hint: "Empty = inherit global (currently: %{val})."
+  label_simple_checklist_unread_comments: "New comments"
+  label_simple_checklist_unread_files: "New files"

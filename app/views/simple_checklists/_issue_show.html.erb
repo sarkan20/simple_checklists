@@ -1,6 +1,9 @@
-<% items = issue.simple_checklist_items.includes(:assigned_to, :checklist_status, { comments: :user }, { attachments: :author }).ordered.to_a %>
+<% items = issue.simple_checklist_items.includes(:assigned_to, :checklist_status, :source_template, { comments: :user }, { attachments: :author }).ordered.to_a %>
 <% available_statuses = SimpleChecklistStatus.available_for_project(issue.project).to_a %>
 <% proj_file_setting = SimpleChecklistProjectSetting.for_project(issue.project) %>
+<% show_tpl_label = SimpleChecklists::Config.show_template_label?(issue.project) %>
+<% comments_per_page = SimpleChecklists::Config.comments_per_page(issue.project) %>
+<% files_per_page = SimpleChecklists::Config.files_per_page(issue.project) %>
 <% present_assignees = items.filter_map(&:assigned_to).uniq(&:id) %>
 <% done_count = issue.checklist_done_count %>
 <% total_count = issue.checklist_total_count %>
@@ -32,6 +35,10 @@
      class="simple-checklist"
      data-issue-id="<%= issue.id %>"
      data-current-user-id="<%= User.current.id %>"
+     data-comments-per-page="<%= comments_per_page %>"
+     data-files-per-page="<%= files_per_page %>"
+     data-label-unread-comments="<%= l(:label_simple_checklist_unread_comments) %>"
+     data-label-unread-files="<%= l(:label_simple_checklist_unread_files) %>"
      data-base-url="<%= issue_simple_checklists_path(issue) %>"
      data-can-done="<%= can_done %>"
      data-can-edit="<%= can_edit %>"
@@ -51,6 +58,7 @@
         </div>
         <span class="simple-checklist__progress-text"><%= done_count %> / <%= total_count %> (<%= percent %>%)</span>
       </div>
+      <span id="sc-unread-summary" class="sc-unread-summary" style="display:none;"></span>
       <div class="sc-view-switch" id="simple-checklist-view-switch">
         <button type="button" class="sc-view-switch__btn is-active" data-view="list">&#9776; <%= l(:label_simple_checklist_view_list) %></button>
         <button type="button" class="sc-view-switch__btn" data-view="timeline">&#128202; <%= l(:label_simple_checklist_view_timeline) %></button>
@@ -98,8 +106,17 @@
     </div>
 
     <% current_section_color = nil %>
+    <% prev_tpl_id = nil %>
     <ul class="simple-checklist__list" id="simple-checklist-items">
-      <% items.each do |item| %>
+      <% items.each_with_index do |item, item_idx| %>
+        <% next_item = items[item_idx + 1] %>
+        <% is_tpl_last = item.from_template? && (next_item.nil? || next_item.source_template_id != item.source_template_id) %>
+        <% if show_tpl_label && item.source_template_id.present? && item.source_template_id != prev_tpl_id %>
+          <li class="sc-tpl-group-banner" data-template-banner="1">
+            &#128203; <%= l(:label_simple_checklist_template_tag) %>: <strong><%= item.source_template&.name || "##{item.source_template_id}" %></strong>
+          </li>
+        <% end %>
+        <% prev_tpl_id = item.source_template_id %>
         <% if item.is_section? %>
           <% sla = section_sla_map[item.id] %>
           <% current_section_color = item.color.presence %>
@@ -108,7 +125,7 @@
           <% sla = nil %>
           <% effective_color = item.color.presence || current_section_color %>
         <% end %>
-        <li class="simple-checklist__item <%= item.is_section? ? 'is-section' : '' %> <%= item.is_done? ? 'is-done' : '' %> <%= sla ? "is-sla-#{sla}" : '' %> <%= effective_color && sla.nil? ? 'has-color' : '' %> <%= !item.is_section? && current_section_color && item.color.blank? ? 'inherits-section-color' : '' %>"
+        <li class="simple-checklist__item <%= item.is_section? ? 'is-section' : '' %> <%= item.is_done? ? 'is-done' : '' %> <%= show_tpl_label && item.from_template? ? 'is-from-template' : '' %> <%= show_tpl_label && is_tpl_last ? 'is-from-template-last' : '' %> <%= sla ? "is-sla-#{sla}" : '' %> <%= effective_color && sla.nil? ? 'has-color' : '' %> <%= !item.is_section? && current_section_color && item.color.blank? ? 'inherits-section-color' : '' %>"
             data-id="<%= item.id %>"
             data-section="<%= item.is_section? %>"
             data-done="<%= item.is_done? %>"
@@ -156,17 +173,23 @@
                   <%= format_date(item.due_date) %>
                 </span>
               <% end %>
-              <% c_count = item.comments.size %>
-              <% a_count = item.attachments.size %>
+              <% sorted_comments = item.comments.sort_by { |c| [-c.created_at.to_i, -c.id] } %>
+              <% sorted_files = item.attachments.sort_by { |a| [-a.created_on.to_i, -a.id] } %>
+              <% c_count = sorted_comments.size %>
+              <% a_count = sorted_files.size %>
               <button type="button"
                       class="simple-checklist__drawer-btn sc-btn-toggle-drawer <%= c_count > 0 ? 'has-items' : '' %>"
                       data-drawer-tab="comments"
+                      data-latest-ts="<%= sorted_comments.first&.created_at&.to_i || 0 %>"
+                      data-latest-author-id="<%= sorted_comments.first&.user_id || 0 %>"
                       title="<%= l(:label_simple_checklist_comments) %>">
                 &#128172; <span class="sc-comments-count"><%= c_count %></span>
               </button>
               <button type="button"
                       class="simple-checklist__drawer-btn sc-btn-toggle-drawer <%= a_count > 0 ? 'has-items' : '' %>"
                       data-drawer-tab="files"
+                      data-latest-ts="<%= sorted_files.first&.created_on&.to_i || 0 %>"
+                      data-latest-author-id="<%= sorted_files.first&.author_id || 0 %>"
                       title="<%= l(:label_simple_checklist_attachments) %>">
                 &#128206; <span class="sc-files-count"><%= a_count %></span>
               </button>
@@ -182,8 +205,19 @@
           <div class="sc-item-drawer" style="display:none;" data-active-tab="">
             <div class="sc-item-drawer__col" data-drawer-pane="comments" style="display:none;">
               <div class="sc-item-drawer__title"><%= l(:label_simple_checklist_comments) %></div>
-              <ul class="sc-item-comments-list">
-                <% item.comments.sort_by(&:created_at).each do |cm| %>
+              <% if can_done %>
+                <div class="sc-item-drawer__form" style="margin-bottom: 6px;">
+                  <input type="text"
+                         class="sc-item-comment-input"
+                         placeholder="<%= l(:label_simple_checklist_add_comment_placeholder) %>"
+                         maxlength="4000" />
+                  <button type="button" class="simple-checklist__add-btn simple-checklist__add-btn--secondary sc-item-comment-submit">
+                    <%= l(:button_add) %>
+                  </button>
+                </div>
+              <% end %>
+              <ul class="sc-item-comments-list" data-page="1">
+                <% sorted_comments.each do |cm| %>
                   <li class="sc-item-comment" data-comment-id="<%= cm.id %>">
                     <span class="sc-item-comment__meta">
                       <strong><%= cm.user&.name || '—' %></strong>
@@ -196,34 +230,13 @@
                   </li>
                 <% end %>
               </ul>
-              <% if can_done %>
-                <div class="sc-item-drawer__form">
-                  <input type="text"
-                         class="sc-item-comment-input"
-                         placeholder="<%= l(:label_simple_checklist_add_comment_placeholder) %>"
-                         maxlength="4000" />
-                  <button type="button" class="simple-checklist__add-btn simple-checklist__add-btn--secondary sc-item-comment-submit">
-                    <%= l(:button_add) %>
-                  </button>
-                </div>
-              <% end %>
+              <div class="sc-drawer-pager" data-pager-for="comments" style="display:none;"></div>
             </div>
 
             <div class="sc-item-drawer__col" data-drawer-pane="files" style="display:none;">
               <div class="sc-item-drawer__title"><%= l(:label_simple_checklist_attachments) %></div>
-              <ul class="sc-item-files-list">
-                <% item.attachments.each do |att| %>
-                  <li class="sc-item-file" data-attachment-id="<%= att.id %>">
-                    <%= link_to att.filename, download_named_attachment_path(att, att.filename), class: 'sc-item-file__link' %>
-                    <span class="sc-muted">(<%= number_to_human_size(att.filesize) %>)</span>
-                    <% if User.current.admin? || att.author_id == User.current.id || can_edit %>
-                      <button type="button" class="sc-item-file__del" title="<%= l(:button_delete) %>">&times;</button>
-                    <% end %>
-                  </li>
-                <% end %>
-              </ul>
               <% if can_done %>
-                <div class="sc-item-drawer__form">
+                <div class="sc-item-drawer__form" style="margin-bottom: 6px;">
                   <input type="file"
                          class="sc-item-file-input"
                          <%= "accept=\"#{proj_file_setting.accept_attribute}\"".html_safe if proj_file_setting.accept_attribute %> />
@@ -231,30 +244,95 @@
                     <%= l(:label_simple_checklist_upload_file) %>
                   </button>
                 </div>
-                <div class="sc-muted" style="font-size: 10px; margin-top: 4px;">
+                <div class="sc-muted" style="font-size: 10px; margin-bottom: 6px;">
                   <%= l(:label_simple_checklist_file_limit_note, max_kb: proj_file_setting.max_file_size_kb) %>
                   <% if proj_file_setting.allowed_extension_list.any? %>
                     · <%= proj_file_setting.allowed_extension_list.join(', ') %>
                   <% end %>
                 </div>
               <% end %>
+              <ul class="sc-item-files-list" data-page="1">
+                <% sorted_files.each do |att| %>
+                  <li class="sc-item-file" data-attachment-id="<%= att.id %>">
+                    <%= link_to att.filename, download_named_attachment_path(att, att.filename), class: 'sc-item-file__link' %>
+                    <span class="sc-muted">(<%= number_to_human_size(att.filesize) %>)</span>
+                    <% if User.current.admin? || att.author_id == User.current.id %>
+                      <button type="button" class="sc-item-file__del" title="<%= l(:button_delete) %>">&times;</button>
+                    <% end %>
+                  </li>
+                <% end %>
+              </ul>
+              <div class="sc-drawer-pager" data-pager-for="files" style="display:none;"></div>
             </div>
           </div>
         </li>
       <% end %>
     </ul>
 
-    <%# Inline Timeline (Mini-Gantt) view (v2.8.0) %>
+    <%# Inline Timeline (Mini-Gantt) view (v2.8.0 / v3.2.0 parity with native Gantt) %>
     <%
       today = User.current.today
-      all_dates = [issue.start_date, issue.due_date, today].compact + items.filter_map(&:due_date)
+      cl_dates = items.filter_map(&:due_date)
+      all_dates = [issue.start_date, issue.due_date, today].compact + cl_dates
       tl_start = (all_dates.min || today) - 1
       tl_end = (all_dates.max || (today + 7)) + 1
       tl_end = tl_start + 7 if (tl_end - tl_start).to_i < 2
       tl_span = (tl_end - tl_start).to_f
       tl_mid = tl_start + (tl_span / 2).round
       today_pct = (((today - tl_start).to_f / tl_span) * 100.0).clamp(0.0, 100.0).round(2)
-      prev_sec_end = issue.start_date || tl_start
+
+      # Pre-build hierarchical entries with auto-derived section date ranges
+      tl_entries = []
+      tl_i = 0
+      while tl_i < items.size
+        if items[tl_i].is_section?
+          sec = items[tl_i]
+          children = []
+          tl_j = tl_i + 1
+          while tl_j < items.size && !items[tl_j].is_section?
+            children << items[tl_j]
+            tl_j += 1
+          end
+          child_dates = children.filter_map(&:due_date)
+          eff_due = sec.due_date || child_dates.max
+          eff_start = eff_due ? [issue.start_date, child_dates.min, eff_due].compact.min : nil
+          tl_entries << {
+            item: sec,
+            sla: section_sla_map[sec.id],
+            start_date: eff_start,
+            due_date: eff_due,
+            depth: 1,
+            parent_sec_id: nil,
+            has_children: children.any?
+          }
+          children.each do |child|
+            tl_entries << {
+              item: child,
+              sla: nil,
+              start_date: child.due_date,
+              due_date: child.due_date,
+              depth: 2,
+              parent_sec_id: sec.id,
+              has_children: false
+            }
+          end
+          tl_i = tl_j
+        else
+          tl_entries << {
+            item: items[tl_i],
+            sla: nil,
+            start_date: items[tl_i].due_date,
+            due_date: items[tl_i].due_date,
+            depth: 1,
+            parent_sec_id: nil,
+            has_children: false
+          }
+          tl_i += 1
+        end
+      end
+
+      sum_min = ([issue.start_date].compact + cl_dates).min
+      sum_max = ([issue.due_date].compact + cl_dates).max
     %>
     <div id="simple-checklist-timeline" class="sc-timeline" style="display:none;">
       <div class="sc-timeline__scale">
@@ -266,40 +344,81 @@
         </div>
       </div>
       <div class="sc-timeline__body">
-        <% items.each do |item| %>
-          <% sla = item.is_section? ? section_sla_map[item.id] : nil %>
-          <div class="sc-timeline__row <%= item.is_section? ? 'is-section' : '' %> <%= item.is_done? ? 'is-done' : '' %>">
-            <div class="sc-timeline__label-col" title="<%= item.subject %>">
-              <%= item.is_section? ? content_tag(:strong, item.subject) : item.subject %>
+        <%# Summary issue row with collapse-all toggle %>
+        <div class="sc-timeline__row is-summary" data-tl-summary="1">
+          <div class="sc-timeline__label-col" title="<%= issue.subject %>">
+            <button type="button" class="sc-timeline__toggle is-open" data-tl-toggle="all" title="Toggle">&#9662;</button>
+            <strong>#<%= issue.id %> <%= issue.subject %></strong>
+            <span class="sc-gantt-badge <%= done_count == total_count && total_count > 0 ? 'is-complete' : '' %>">&#10003; <%= done_count %>/<%= total_count %></span>
+          </div>
+          <div class="sc-timeline__track-col">
+            <span class="sc-timeline__today" style="left: <%= today_pct %>%;" title="<%= l(:label_simple_checklist_today) %>"></span>
+            <% if sum_min && sum_max %>
+              <%
+                s_left = (((sum_min - tl_start).to_f / tl_span) * 100.0).clamp(0.0, 96.0).round(2)
+                s_right = (((sum_max - tl_start).to_f / tl_span) * 100.0).clamp(s_left + 2.0, 100.0).round(2)
+                s_width = (s_right - s_left).round(2)
+                s_range = sum_min == sum_max ? sum_max.strftime('%d.%m') : "#{sum_min.strftime('%d.%m')}–#{sum_max.strftime('%d.%m')}"
+              %>
+              <span class="sc-timeline__summary-bar"
+                    style="left: <%= s_left %>%; width: <%= s_width %>%;"
+                    title="<%= issue.subject %>: <%= format_date(sum_min) %> – <%= format_date(sum_max) %>"></span>
+              <span class="sc-timeline__date-tag is-summary" style="left: calc(<%= s_right %>% + 6px);"><%= s_range %></span>
+            <% end %>
+          </div>
+        </div>
+
+        <% tl_entries.each do |entry| %>
+          <%
+            item = entry[:item]
+            sla = entry[:sla]
+            s_date = entry[:start_date]
+            due = entry[:due_date]
+            depth_cls = entry[:depth] == 2 ? 'is-depth-2' : 'is-depth-1'
+            icon = item.is_section? ? '▪ ' : (item.is_done? ? '✓ ' : '◆ ')
+          %>
+          <div class="sc-timeline__row <%= item.is_section? ? 'is-section' : '' %> <%= item.is_done? ? 'is-done' : '' %> <%= depth_cls %>"
+               data-tl-row="1"
+               <%= "data-tl-section=\"#{item.id}\"".html_safe if item.is_section? %>
+               <%= "data-tl-parent=\"#{entry[:parent_sec_id]}\"".html_safe if entry[:parent_sec_id] %>>
+            <div class="sc-timeline__label-col" title="<%= item.subject %><%= due ? " [#{format_date(due)}]" : '' %><%= item.assigned_to ? " (#{item.assigned_to.name})" : '' %>">
+              <% if item.is_section? && entry[:has_children] %>
+                <button type="button" class="sc-timeline__toggle is-open" data-tl-toggle-section="<%= item.id %>" title="Toggle">&#9662;</button>
+              <% end %>
+              <%= item.is_section? ? content_tag(:strong, "#{icon}#{item.subject}") : "#{icon}#{item.subject}" %>
+              <% if due %>
+                <span class="sc-gantt-subj-date"><%= due.strftime('%d.%m') %></span>
+              <% end %>
               <% if item.assigned_to %>
-                <span class="sc-muted" style="font-size: 10px;">(<%= item.assigned_to.name %>)</span>
+                <span class="sc-gantt-subj-assignee"> · <%= item.assigned_to.name %></span>
               <% end %>
             </div>
             <div class="sc-timeline__track-col">
               <span class="sc-timeline__today" style="left: <%= today_pct %>%;" title="<%= l(:label_simple_checklist_today) %>"></span>
-              <% if item.due_date %>
+              <% if due %>
                 <% if item.is_section? %>
                   <%
-                    bar_start = [prev_sec_end, item.due_date].min
-                    left_pct = (((bar_start - tl_start).to_f / tl_span) * 100.0).clamp(0.0, 98.0).round(2)
-                    right_pct = (((item.due_date - tl_start).to_f / tl_span) * 100.0).clamp(left_pct + 2.0, 100.0).round(2)
+                    bar_start = [s_date || due, due].min
+                    left_pct = (((bar_start - tl_start).to_f / tl_span) * 100.0).clamp(0.0, 96.0).round(2)
+                    right_pct = (((due - tl_start).to_f / tl_span) * 100.0).clamp(left_pct + 2.0, 100.0).round(2)
                     width_pct = (right_pct - left_pct).round(2)
-                    prev_sec_end = item.due_date
                     bar_cls = sla ? "is-sla-#{sla}" : 'is-default'
+                    range_txt = bar_start == due ? due.strftime('%d.%m') : "#{bar_start.strftime('%d.%m')}–#{due.strftime('%d.%m')}"
                   %>
                   <span class="sc-timeline__bar <%= bar_cls %>"
                         style="left: <%= left_pct %>%; width: <%= width_pct %>%; <%= item.color.present? && sla.nil? ? "background: #{item.color};" : '' %>"
-                        title="<%= item.subject %> — <%= format_date(item.due_date) %>">
-                    <%= format_date(item.due_date) %>
-                  </span>
+                        title="<%= item.subject %> — <%= range_txt %>"></span>
+                  <span class="sc-timeline__date-tag is-section" style="left: calc(<%= right_pct %>% + 8px);"><%= range_txt %></span>
                 <% else %>
                   <%
-                    pos_pct = (((item.due_date - tl_start).to_f / tl_span) * 100.0).clamp(1.0, 99.0).round(2)
+                    pos_pct = (((due - tl_start).to_f / tl_span) * 100.0).clamp(1.0, 96.0).round(2)
                     m_cls = item.is_done? ? 'is-done' : (item.overdue? ? 'is-overdue' : 'is-open')
+                    tip = "#{item.subject} — #{format_date(due)}#{item.checklist_status ? " [#{item.checklist_status.name}]" : ''}"
                   %>
                   <span class="sc-timeline__milestone <%= m_cls %>"
                         style="left: <%= pos_pct %>%;"
-                        title="<%= item.subject %> — <%= format_date(item.due_date) %><%= item.checklist_status ? " [#{item.checklist_status.name}]" : '' %>">&#9670;</span>
+                        title="<%= tip %>">&#9670;</span>
+                  <span class="sc-timeline__date-tag" style="left: calc(<%= pos_pct %>% + 8px);" title="<%= tip %>"><%= due.strftime('%d.%m') %></span>
                 <% end %>
               <% else %>
                 <span class="sc-muted" style="font-size: 10px; padding-left: 6px;"><%= l(:label_simple_checklist_no_date) %></span>

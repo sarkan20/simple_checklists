@@ -15,7 +15,7 @@ class SimpleChecklistComment < ApplicationRecord
   def deletable_by?(usr = User.current)
     return false unless usr&.logged?
 
-    usr.admin? || user_id == usr.id || usr.allowed_to?(:edit_checklists, checklist_item&.project)
+    usr.admin? || user_id == usr.id
   end
 
   def as_comment_json(viewer = User.current)

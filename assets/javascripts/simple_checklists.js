@@ -78,6 +78,7 @@
             li.classList.toggle('is-done', !!data.item.is_done);
             li.dataset.done = data.item.is_done ? 'true' : 'false';
             e.target.checked = !!data.item.is_done;
+            syncItemAssigneeBadge(li, data.item);
             updateProgress(data.stats);
           }).catch(function (err) {
             e.target.checked = !e.target.checked;
@@ -104,6 +105,7 @@
               li2.dataset.done = data.item.is_done ? 'true' : 'false';
               var cb = li2.querySelector('.simple-checklist__checkbox');
               if (cb) cb.checked = !!data.item.is_done;
+              syncItemAssigneeBadge(li2, data.item);
               updateProgress(data.stats);
             }
           }).catch(function (err) {
@@ -112,7 +114,102 @@
         }
       });
 
+      function syncItemAssigneeBadge(liEl, itemData) {
+        if (!liEl || !itemData) return;
+        liEl.dataset.assigneeId = itemData.assigned_to_id ? String(itemData.assigned_to_id) : '';
+        var badge = liEl.querySelector('.simple-checklist__assignee');
+        if (itemData.assigned_to_name) {
+          if (!badge) {
+            badge = document.createElement('span');
+            badge.className = 'simple-checklist__assignee';
+            var actions = liEl.querySelector('.simple-checklist__actions');
+            if (actions) actions.insertBefore(badge, actions.firstChild);
+          }
+          badge.textContent = itemData.assigned_to_name;
+        } else if (badge) {
+          badge.remove();
+        }
+      }
+
+      var commentsPerPage = parseInt(panel.dataset.commentsPerPage || '6', 10) || 6;
+      var filesPerPage = parseInt(panel.dataset.filesPerPage || '6', 10) || 6;
+      var showUserId = panel.dataset.currentUserId || '';
+
+      function paginateDrawerList(ul, pagerEl, perPage, page) {
+        if (!ul || !pagerEl) return;
+        var rows = Array.from(ul.children);
+        var totalPages = Math.max(1, Math.ceil(rows.length / perPage));
+        var cur = Math.min(Math.max(1, page || 1), totalPages);
+        ul.dataset.page = String(cur);
+        var start = (cur - 1) * perPage;
+        var end = start + perPage;
+        rows.forEach(function (r, idx) {
+          r.style.display = (idx >= start && idx < end) ? '' : 'none';
+        });
+        if (totalPages > 1) {
+          pagerEl.style.display = 'flex';
+          pagerEl.innerHTML =
+            '<button type="button" class="sc-drawer-pager__btn" data-pager-dir="prev"' + (cur <= 1 ? ' disabled="disabled"' : '') + '>&lsaquo;</button>' +
+            '<span>' + cur + ' / ' + totalPages + '</span>' +
+            '<button type="button" class="sc-drawer-pager__btn" data-pager-dir="next"' + (cur >= totalPages ? ' disabled="disabled"' : '') + '>&rsaquo;</button>';
+        } else {
+          pagerEl.style.display = 'none';
+          pagerEl.innerHTML = '';
+        }
+      }
+
+      function seenStorageKey(itemId, tab) {
+        return 'sc_seen_' + showUserId + '_' + itemId + '_' + tab;
+      }
+
+      function refreshUnreadBadges() {
+        var unreadComments = 0;
+        var unreadFiles = 0;
+        list.querySelectorAll('.sc-btn-toggle-drawer[data-latest-ts]').forEach(function (btn) {
+          var liU = btn.closest('.simple-checklist__item');
+          if (!liU) return;
+          var tab = btn.dataset.drawerTab || 'comments';
+          var latestTs = parseInt(btn.dataset.latestTs || '0', 10) || 0;
+          var latestAuthor = String(btn.dataset.latestAuthorId || '0');
+          var seenTs = 0;
+          try { seenTs = parseInt(localStorage.getItem(seenStorageKey(liU.dataset.id, tab)) || '0', 10) || 0; } catch (err) {}
+          var isUnread = latestTs > 0 && latestTs > seenTs && latestAuthor !== String(showUserId);
+          btn.classList.toggle('has-unread', isUnread);
+          if (isUnread) {
+            if (tab === 'comments') unreadComments++;
+            else unreadFiles++;
+          }
+        });
+        var summaryEl = document.getElementById('sc-unread-summary');
+        if (summaryEl) {
+          var parts = [];
+          if (unreadComments > 0) parts.push('&#128172; ' + unreadComments + ' ' + escapeHtml(panel.dataset.labelUnreadComments || 'new'));
+          if (unreadFiles > 0) parts.push('&#128206; ' + unreadFiles + ' ' + escapeHtml(panel.dataset.labelUnreadFiles || 'new'));
+          if (parts.length > 0) {
+            summaryEl.innerHTML = parts.join(' &middot; ');
+            summaryEl.style.display = 'inline-flex';
+          } else {
+            summaryEl.style.display = 'none';
+          }
+        }
+      }
+
+      refreshUnreadBadges();
+
       list.addEventListener('click', function (e) {
+        var pagerBtn = e.target.closest('.sc-drawer-pager__btn');
+        if (pagerBtn) {
+          var pager = pagerBtn.closest('.sc-drawer-pager');
+          var col = pagerBtn.closest('.sc-item-drawer__col');
+          if (!pager || !col) return;
+          var kind = pager.dataset.pagerFor;
+          var ulP = col.querySelector(kind === 'files' ? '.sc-item-files-list' : '.sc-item-comments-list');
+          var curP = parseInt((ulP && ulP.dataset.page) || '1', 10) || 1;
+          var nextP = pagerBtn.dataset.pagerDir === 'prev' ? (curP - 1) : (curP + 1);
+          paginateDrawerList(ulP, pager, kind === 'files' ? filesPerPage : commentsPerPage, nextP);
+          return;
+        }
+
         var drawerBtn = e.target.closest('.sc-btn-toggle-drawer');
         if (drawerBtn) {
           var liD = drawerBtn.closest('.simple-checklist__item');
@@ -133,6 +230,16 @@
               drawer.querySelectorAll('[data-drawer-pane]').forEach(function (pane) {
                 pane.style.display = (pane.dataset.drawerPane === tab) ? 'block' : 'none';
               });
+              // Paginate active pane (reverse chronological, page 1)
+              var activeUl = drawer.querySelector(tab === 'files' ? '.sc-item-files-list' : '.sc-item-comments-list');
+              var activePager = drawer.querySelector('.sc-drawer-pager[data-pager-for="' + tab + '"]');
+              paginateDrawerList(activeUl, activePager, tab === 'files' ? filesPerPage : commentsPerPage, 1);
+              // Mark unread as seen
+              var latestTsSeen = parseInt(drawerBtn.dataset.latestTs || '0', 10) || 0;
+              if (latestTsSeen > 0) {
+                try { localStorage.setItem(seenStorageKey(liD.dataset.id, tab), String(latestTsSeen)); } catch (err) {}
+                refreshUnreadBadges();
+              }
               if (tab === 'comments') {
                 var cmInput = drawer.querySelector('.sc-item-comment-input');
                 if (cmInput) cmInput.focus();
@@ -161,7 +268,8 @@
                 '<span class="sc-item-comment__meta"><strong>' + escapeHtml(c.user_name) + '</strong> ' +
                 '<span class="sc-muted">' + escapeHtml(c.created_at || '') + '</span>' + delHtml + '</span>' +
                 '<div class="sc-item-comment__body">' + escapeHtml(c.body) + '</div>';
-              ul.appendChild(itemEl);
+              ul.insertBefore(itemEl, ul.firstChild);
+              paginateDrawerList(ul, liC.querySelector('.sc-drawer-pager[data-pager-for="comments"]'), commentsPerPage, 1);
             }
             var cnt = liC.querySelector('.sc-comments-count');
             if (cnt) {
@@ -184,6 +292,8 @@
           if (!liDC || !cmEl) return;
           requestJson(baseUrl + '/' + liDC.dataset.id + '/delete_comment?comment_id=' + cmEl.dataset.commentId, 'DELETE').then(function (data) {
             cmEl.remove();
+            var ulDC = liDC.querySelector('.sc-item-comments-list');
+            paginateDrawerList(ulDC, liDC.querySelector('.sc-drawer-pager[data-pager-for="comments"]'), commentsPerPage, parseInt((ulDC && ulDC.dataset.page) || '1', 10));
             var cnt = liDC.querySelector('.sc-comments-count');
             if (cnt) {
               cnt.textContent = String(data.comments_count);
@@ -254,7 +364,8 @@
               fEl.innerHTML =
                 '<a href="' + a.download_url + '" class="sc-item-file__link">' + escapeHtml(a.filename) + '</a> ' +
                 '<span class="sc-muted">(' + Math.max(1, Math.round((a.filesize || 0) / 1024)) + ' KB)</span>' + delF;
-              ulF.appendChild(fEl);
+              ulF.insertBefore(fEl, ulF.firstChild);
+              paginateDrawerList(ulF, liF.querySelector('.sc-drawer-pager[data-pager-for="files"]'), filesPerPage, 1);
             }
             var cntF = liF.querySelector('.sc-files-count');
             if (cntF) {
@@ -277,6 +388,8 @@
           if (!liDF || !fRow) return;
           requestJson(baseUrl + '/' + liDF.dataset.id + '/delete_attachment?attachment_id=' + fRow.dataset.attachmentId, 'DELETE').then(function (data) {
             fRow.remove();
+            var ulDF = liDF.querySelector('.sc-item-files-list');
+            paginateDrawerList(ulDF, liDF.querySelector('.sc-drawer-pager[data-pager-for="files"]'), filesPerPage, parseInt((ulDF && ulDF.dataset.page) || '1', 10));
             var cntF = liDF.querySelector('.sc-files-count');
             if (cntF) {
               cntF.textContent = String(data.attachments_count);
@@ -373,6 +486,41 @@
     var viewSwitch = document.getElementById('simple-checklist-view-switch');
     var timelineEl = document.getElementById('simple-checklist-timeline');
     var filtersEl = document.getElementById('simple-checklist-filters');
+    if (timelineEl) {
+      timelineEl.addEventListener('click', function (e) {
+        var toggleAll = e.target.closest('[data-tl-toggle="all"]');
+        if (toggleAll) {
+          var willOpen = !toggleAll.classList.contains('is-open');
+          toggleAll.classList.toggle('is-open', willOpen);
+          toggleAll.innerHTML = willOpen ? '&#9662;' : '&#9656;';
+          timelineEl.querySelectorAll('[data-tl-row="1"]').forEach(function (row) {
+            if (!willOpen) {
+              row.style.display = 'none';
+            } else {
+              var parentId = row.dataset.tlParent;
+              if (parentId) {
+                var secBtn = timelineEl.querySelector('[data-tl-toggle-section="' + parentId + '"]');
+                row.style.display = (secBtn && !secBtn.classList.contains('is-open')) ? 'none' : '';
+              } else {
+                row.style.display = '';
+              }
+            }
+          });
+          return;
+        }
+
+        var toggleSec = e.target.closest('[data-tl-toggle-section]');
+        if (toggleSec) {
+          var secId = toggleSec.dataset.tlToggleSection;
+          var secOpen = !toggleSec.classList.contains('is-open');
+          toggleSec.classList.toggle('is-open', secOpen);
+          toggleSec.innerHTML = secOpen ? '&#9662;' : '&#9656;';
+          timelineEl.querySelectorAll('[data-tl-parent="' + secId + '"]').forEach(function (row) {
+            row.style.display = secOpen ? '' : 'none';
+          });
+        }
+      });
+    }
     if (viewSwitch && timelineEl && list) {
       viewSwitch.addEventListener('click', function (e) {
         var btn = e.target.closest('.sc-view-switch__btn');
@@ -483,6 +631,9 @@
     return {
       assignables: assignables,
       statuses: statuses,
+      maxItemLength: parseInt(formEl.dataset.maxItemLength || '512', 10) || 512,
+      maxSectionLength: parseInt(formEl.dataset.maxSectionLength || '512', 10) || 512,
+      showTemplateLabel: formEl.dataset.showTemplateLabel !== '0',
       labels: {
         assignee: formEl.dataset.labelAssignee || 'Assignee',
         status: formEl.dataset.labelStatus || 'Status',
@@ -492,9 +643,14 @@
         cbDone: formEl.dataset.labelCbDone || 'Done',
         cbReq: formEl.dataset.labelCbReq || 'Req',
         color: formEl.dataset.labelColor || 'Color',
-        colorClear: formEl.dataset.labelColorClear || 'Reset color'
+        colorClear: formEl.dataset.labelColorClear || 'Reset color',
+        lockToggle: formEl.dataset.labelLockToggle || 'Lock / unlock',
+        lockShort: formEl.dataset.labelLockShort || 'Lock',
+        unlockShort: formEl.dataset.labelUnlockShort || 'Unlock'
       },
       messages: {
+        confirmDelete: formEl.dataset.msgConfirmDelete || 'Are you sure you want to delete this checklist item?',
+        confirmDeleteNamed: formEl.dataset.msgConfirmDeleteNamed || 'Are you sure you want to delete "%{subject}"?',
         sectionBeforeChild: formEl.dataset.msgSectionBeforeChild || 'Section due date cannot be earlier than the latest item due date (%{date}).',
         childAfterSection: formEl.dataset.msgChildAfterSection || 'Item due date cannot be later than its section due date (%{date}).'
       }
@@ -563,62 +719,73 @@
     var html = '' +
       (locked ? '<input type="hidden" name="issue[simple_checklist_items_attributes][' + idx + '][source_template_id]" value="' + String(templateId) + '" />' : '') +
       '<input type="hidden" name="issue[simple_checklist_items_attributes][' + idx + '][is_section]" value="' + (isSection ? '1' : '0') + '" />' +
+      '<input type="hidden" name="issue[simple_checklist_items_attributes][' + idx + '][is_locked]" value="0" class="sc-form-lock-val" />' +
       '<input type="hidden" name="issue[simple_checklist_items_attributes][' + idx + '][position]" value="1" class="sc-form-pos" />' +
       '<input type="hidden" name="issue[simple_checklist_items_attributes][' + idx + '][_destroy]" value="0" class="sc-form-destroy" />';
 
     if (isSection) {
       html += '<span class="simple-checklist-form__badge">' + (addItemBtn ? addItemBtn.dataset.sectionLabel : 'Section') + '</span>';
     } else {
-      html += '<label class="sc-cb-label sc-cb-label--done">' +
+      html += '<label class="sc-cb-label sc-cb-label--done sc-lockable-ctrl" title="' + escapeHtml(meta.labels.cbDone) + '">' +
                 '<input type="hidden" name="issue[simple_checklist_items_attributes][' + idx + '][is_done]" value="0" />' +
                 '<input type="checkbox" name="issue[simple_checklist_items_attributes][' + idx + '][is_done]" value="1" />' +
-                '<span>' + meta.labels.cbDone + '</span>' +
+                '<span class="sc-cb-icon">&#10003;</span>' +
               '</label>';
     }
 
     var ph = isSection
       ? (addItemBtn ? addItemBtn.dataset.placeholderSection : 'Section title...')
       : (addItemBtn ? addItemBtn.dataset.placeholderItem : 'Checklist item...');
-    html += '<input type="text" name="issue[simple_checklist_items_attributes][' + idx + '][subject]" class="simple-checklist-form__input' + (locked ? ' is-readonly' : '') + '" maxlength="512" placeholder="' + ph + '"' + (locked ? ' readonly="readonly"' : '') + ' />';
+    var maxLen = isSection ? meta.maxSectionLength : meta.maxItemLength;
+    html += '<input type="text" name="issue[simple_checklist_items_attributes][' + idx + '][subject]" class="simple-checklist-form__input sc-lockable-ctrl' + (locked ? ' is-readonly' : '') + '" maxlength="' + maxLen + '" placeholder="' + ph + '"' + (locked ? ' readonly="readonly"' : '') + ' />';
 
     if (!isSection) {
-      html += '<label class="sc-cb-label sc-form-req-label" title="' + meta.labels.required + '">' +
+      html += '<label class="sc-cb-label sc-form-req-label sc-lockable-ctrl" title="' + escapeHtml(meta.labels.required) + '">' +
                 '<input type="hidden" name="issue[simple_checklist_items_attributes][' + idx + '][is_required]" value="0" />' +
                 '<input type="checkbox" name="issue[simple_checklist_items_attributes][' + idx + '][is_required]" value="1"' + (extra.is_required ? ' checked="checked"' : '') + ' />' +
-                '<span>' + meta.labels.cbReq + '*</span>' +
+                '<span class="sc-cb-icon sc-cb-icon--req">!</span>' +
               '</label>';
     }
 
-    html += '<select name="issue[simple_checklist_items_attributes][' + idx + '][assigned_to_id]" class="sc-form-mini-select sc-form-assignee" title="' + meta.labels.assignee + '">' +
+    html += '<select name="issue[simple_checklist_items_attributes][' + idx + '][assigned_to_id]" class="sc-form-mini-select sc-form-assignee sc-lockable-ctrl" title="' + escapeHtml(meta.labels.assignee) + '">' +
               buildSelectOptionsHtml(meta.assignables, extra.assigned_to_id, '—') +
             '</select>';
     if (meta.statuses && meta.statuses.length > 0) {
-      html += '<select name="issue[simple_checklist_items_attributes][' + idx + '][status_id]" class="sc-form-mini-select sc-form-status" title="' + meta.labels.status + '">' +
+      html += '<select name="issue[simple_checklist_items_attributes][' + idx + '][status_id]" class="sc-form-mini-select sc-form-status sc-lockable-ctrl" title="' + escapeHtml(meta.labels.status) + '">' +
                 buildSelectOptionsHtml(meta.statuses, extra.status_id, meta.labels.status) +
               '</select>';
     }
-    html += '<input type="date" name="issue[simple_checklist_items_attributes][' + idx + '][due_date]" class="sc-form-mini-date sc-form-due" title="' + meta.labels.due + '" value="' + (extra.due_date || '') + '" />';
+    html += '<input type="date" name="issue[simple_checklist_items_attributes][' + idx + '][due_date]" class="sc-form-mini-date sc-form-due sc-lockable-ctrl" title="' + escapeHtml(meta.labels.due) + '" value="' + (extra.due_date || '') + '" />';
 
     var initColor = extra.color || '';
-    html += '<span class="sc-color-picker-wrap' + (initColor ? ' has-custom-color' : '') + '">' +
+    html += '<span class="sc-color-picker-wrap sc-lockable-ctrl' + (initColor ? ' has-custom-color' : '') + (locked ? ' is-color-locked' : '') + '">' +
               '<input type="hidden" name="issue[simple_checklist_items_attributes][' + idx + '][color]" value="' + initColor + '" class="sc-form-color-val" />' +
-              '<input type="color" value="' + (initColor || '#00205b') + '" class="sc-form-color-picker" title="' + meta.labels.color + '" />' +
-              '<button type="button" class="sc-form-color-clear" title="' + meta.labels.colorClear + '" style="' + (initColor ? '' : 'display:none;') + '">&times;</button>' +
+              '<input type="color" value="' + (initColor || '#00205b') + '" class="sc-form-color-picker" title="' + escapeHtml(meta.labels.color) + '" />' +
+              '<button type="button" class="sc-form-color-clear" title="' + escapeHtml(meta.labels.colorClear) + '" style="' + (initColor && !locked ? '' : 'display:none;') + '">&times;</button>' +
             '</span>';
 
-    var bulkCb = '<label class="sc-cb-label sc-cb-label--bulk"><input type="checkbox" class="sc-bulk-select" /><span>' + meta.labels.cbBulk + '</span></label>';
+    var bulkCb = '<label class="sc-cb-label sc-cb-label--bulk sc-lockable-ctrl" title="' + escapeHtml(meta.labels.cbBulk) + '"><input type="checkbox" class="sc-bulk-select" /></label>';
     if (locked) {
+      row.classList.add('is-template-locked');
       var lockHint = (addItemBtn && addItemBtn.dataset.lockedHint) ? addItemBtn.dataset.lockedHint : 'Template item (read-only)';
-      html = bulkCb + html + '<span class="simple-checklist-form__lock" title="' + lockHint + '">&#128274;</span>';
+      var tplBadgeHtml = (meta.showTemplateLabel && extra.templateName)
+        ? '<span class="sc-tpl-row-badge" title="' + escapeHtml(extra.templateName) + '">&#128203; ' + escapeHtml(extra.templateName) + '</span>'
+        : '';
+      html = bulkCb + html + tplBadgeHtml + '<span class="simple-checklist-form__lock" title="' + lockHint + '">&#128274;</span>';
     } else {
       row.draggable = true;
       var upTitle = (addItemBtn && addItemBtn.dataset.labelUp) ? addItemBtn.dataset.labelUp : 'Move up';
       var downTitle = (addItemBtn && addItemBtn.dataset.labelDown) ? addItemBtn.dataset.labelDown : 'Move down';
-      html = bulkCb + '<span class="simple-checklist__handle sc-form-handle">&#8942;&#8942;</span>' + html +
-             '<span class="simple-checklist-form__row-actions">' +
-               '<button type="button" class="simple-checklist-form__move sc-row-up" title="' + upTitle + '">&#8593;</button>' +
-               '<button type="button" class="simple-checklist-form__move sc-row-down" title="' + downTitle + '">&#8595;</button>' +
-               '<button type="button" class="simple-checklist-form__remove">&times;</button>' +
+      html = bulkCb + '<span class="simple-checklist__handle sc-form-handle sc-lockable-ctrl">&#8942;&#8942;</span>' + html +
+             '<span class="sc-row-menu-wrap">' +
+               '<button type="button" class="sc-form-lock-badge sc-form-lock-btn" title="' + escapeHtml(meta.labels.lockToggle) + '" style="display:none;">&#128274;</button>' +
+               '<button type="button" class="sc-row-menu-btn">&#8942;</button>' +
+               '<span class="sc-row-menu" style="display:none;">' +
+                 '<button type="button" class="sc-row-menu__item sc-row-up">&#8593; ' + escapeHtml(upTitle) + '</button>' +
+                 '<button type="button" class="sc-row-menu__item sc-row-down">&#8595; ' + escapeHtml(downTitle) + '</button>' +
+                 '<button type="button" class="sc-row-menu__item sc-form-lock-btn">&#128274; ' + escapeHtml(meta.labels.lockShort) + '</button>' +
+                 '<button type="button" class="sc-row-menu__item sc-row-menu__item--danger simple-checklist-form__remove">&times; ' + escapeHtml(meta.labels.remove || 'Delete') + '</button>' +
+               '</span>' +
              '</span>';
     }
 
@@ -962,6 +1129,7 @@
 
           var targets = row.classList.contains('is-section') ? getSectionGroupRows(rowsWrapBA, row) : [row];
           targets.forEach(function (tRow) {
+            if (tRow.classList.contains('is-user-locked')) return;
             if (assigneeVal) {
               var aSel = tRow.querySelector('.sc-form-assignee');
               if (aSel && (force || !aSel.value)) aSel.value = assigneeVal;
@@ -991,7 +1159,7 @@
                 }
               }
             }
-            if (colorVal) {
+            if (colorVal && !tRow.classList.contains('is-template-locked')) {
               var cValInp = tRow.querySelector('.sc-form-color-val');
               if (cValInp && (force || !cValInp.value)) {
                 setRowColor(tRow, colorVal);
@@ -1064,7 +1232,8 @@
           parsed.forEach(function (entry) {
             appendFormRow(rowsWrap3, refBtn2, !!entry.is_section, entry.subject || '', tplId, {
               is_required: !!entry.is_required,
-              color: entry.color || ''
+              color: entry.color || '',
+              templateName: tplLabel
             });
           });
           opt.disabled = true;
@@ -1122,10 +1291,72 @@
         return;
       }
 
+      var menuBtn = e.target.closest('.sc-row-menu-btn');
+      if (menuBtn) {
+        var menuWrap = menuBtn.closest('.sc-row-menu-wrap');
+        var menu = menuWrap ? menuWrap.querySelector('.sc-row-menu') : null;
+        var wasOpen = menu && menu.style.display !== 'none';
+        document.querySelectorAll('#simple-checklist-form-rows .sc-row-menu').forEach(function (m) {
+          m.style.display = 'none';
+        });
+        if (menu && !wasOpen) menu.style.display = 'flex';
+        return;
+      }
+
+      if (!e.target.closest('.sc-row-menu-wrap')) {
+        document.querySelectorAll('#simple-checklist-form-rows .sc-row-menu').forEach(function (m) {
+          m.style.display = 'none';
+        });
+      }
+
+      var lockBtn = e.target.closest('.sc-form-lock-btn');
+      if (lockBtn) {
+        var lRow = lockBtn.closest('.simple-checklist-form__row');
+        if (!lRow) return;
+        var lockVal = lRow.querySelector('.sc-form-lock-val');
+        var subjInp = lRow.querySelector('.simple-checklist-form__input');
+        var nowLocked = !(lockVal && lockVal.value === '1');
+        if (lockVal) lockVal.value = nowLocked ? '1' : '0';
+        lRow.classList.toggle('is-user-locked', nowLocked);
+        lRow.draggable = !nowLocked;
+        if (subjInp) {
+          subjInp.readOnly = nowLocked;
+          subjInp.classList.toggle('is-readonly', nowLocked);
+        }
+        var colorWrap = lRow.querySelector('.sc-color-picker-wrap');
+        if (colorWrap) {
+          colorWrap.classList.toggle('is-color-locked', nowLocked || lRow.classList.contains('is-template-locked'));
+        }
+        var badgeBtn = lRow.querySelector('.sc-form-lock-badge');
+        if (badgeBtn) {
+          badgeBtn.classList.toggle('is-user-locked', nowLocked);
+          badgeBtn.style.display = nowLocked ? '' : 'none';
+        }
+        var menuLockBtn = lRow.querySelector('.sc-row-menu .sc-form-lock-btn');
+        if (menuLockBtn) {
+          var metaL = getFormMeta();
+          menuLockBtn.classList.toggle('is-user-locked', nowLocked);
+          menuLockBtn.innerHTML = (nowLocked ? '&#128275; ' : '&#128274; ') + escapeHtml(nowLocked ? metaL.labels.unlockShort : metaL.labels.lockShort);
+        }
+        var lMenu = lRow.querySelector('.sc-row-menu');
+        if (lMenu) lMenu.style.display = 'none';
+        return;
+      }
+
       if (removeBtn) {
         var row = removeBtn.closest('.simple-checklist-form__row');
         var rowsWrap6 = document.getElementById('simple-checklist-form-rows');
         if (!row) return;
+        var lockValR = row.querySelector('.sc-form-lock-val');
+        if (lockValR && lockValR.value === '1') return;
+        var rMenu = row.querySelector('.sc-row-menu');
+        if (rMenu) rMenu.style.display = 'none';
+        var metaR = getFormMeta();
+        var subjTxt = ((row.querySelector('.simple-checklist-form__input') || {}).value || '').trim();
+        var confirmMsg = subjTxt
+          ? metaR.messages.confirmDeleteNamed.replace('%{subject}', subjTxt)
+          : metaR.messages.confirmDelete;
+        if (!confirm(confirmMsg)) return;
         var destroyInput = row.querySelector('.sc-form-destroy');
         var hasId = row.querySelector('input[name$="[id]"]');
         if (hasId && destroyInput) {
@@ -1142,7 +1373,7 @@
     var draggedFormRow = null;
     var draggedGroup = [];
     document.addEventListener('dragstart', function (e) {
-      var row = e.target.closest('#simple-checklist-form-rows .simple-checklist-form__row:not(.is-locked)');
+      var row = e.target.closest('#simple-checklist-form-rows .simple-checklist-form__row:not(.is-locked):not(.is-user-locked)');
       if (!row) return;
       var rowsWrapS = document.getElementById('simple-checklist-form-rows');
       draggedFormRow = row;
@@ -1285,12 +1516,318 @@
     container.appendChild(wrap);
   }
 
+  function initTemplateEditor() {
+    var editor = document.getElementById('sc-tpl-editor');
+    if (!editor || editor.dataset.scInit === '1') return;
+    editor.dataset.scInit = '1';
+
+    var rowsWrap = document.getElementById('sc-tpl-editor-rows');
+    var rawWrap = document.getElementById('sc-tpl-raw-wrap');
+    var rawTextarea = document.getElementById('sc-tpl-raw-textarea');
+    var modeBtn = document.getElementById('sc-tpl-mode-toggle');
+    var bulkBox = document.getElementById('sc-tpl-bulk-box');
+    var bulkText = document.getElementById('sc-tpl-bulk-text');
+    var isTextMode = false;
+
+    function applyTplGradients() {
+      var curColor = '';
+      rowsWrap.querySelectorAll('.sc-tpl-editor__row').forEach(function (row) {
+        var isSec = row.dataset.isSection === '1';
+        var valInp = row.querySelector('.sc-form-color-val');
+        var own = valInp ? valInp.value : '';
+        var eff = '';
+        if (isSec) {
+          curColor = own;
+          eff = own;
+          row.classList.remove('inherits-section-color');
+        } else {
+          eff = own || curColor;
+          row.classList.toggle('inherits-section-color', !own && !!curColor);
+        }
+        if (eff) {
+          row.classList.add('has-color');
+          row.style.setProperty('--sc-item-color', eff);
+        } else {
+          row.classList.remove('has-color');
+          row.style.removeProperty('--sc-item-color');
+        }
+      });
+    }
+
+    function serializeRowsToTextarea() {
+      if (!rawTextarea) return;
+      var lines = [];
+      rowsWrap.querySelectorAll('.sc-tpl-editor__row').forEach(function (row) {
+        var inp = row.querySelector('.sc-tpl-editor__input');
+        var subj = inp ? inp.value.trim() : '';
+        if (!subj) return;
+        var isSec = row.dataset.isSection === '1';
+        var reqCb = row.querySelector('.sc-tpl-req');
+        var isReq = !isSec && reqCb && reqCb.checked;
+        var colInp = row.querySelector('.sc-form-color-val');
+        var col = colInp ? colInp.value.trim() : '';
+        var line = isSec ? ('## ' + subj) : (isReq ? ('! ' + subj) : subj);
+        if (col) line += ' [' + col + ']';
+        lines.push(line);
+      });
+      rawTextarea.value = lines.join('\n');
+    }
+
+    function createTplRow(isSec, subject, isReq, color) {
+      var row = document.createElement('span');
+      row.className = 'sc-tpl-editor__row' + (isSec ? ' is-section' : '') + (color ? ' has-color' : '');
+      row.draggable = true;
+      row.dataset.isSection = isSec ? '1' : '0';
+      if (color) row.style.setProperty('--sc-item-color', color);
+
+      var maxLen = isSec ? (editor.dataset.maxSectionLength || '512') : (editor.dataset.maxItemLength || '512');
+      var ph = isSec ? (editor.dataset.placeholderSection || 'Section...') : (editor.dataset.placeholderItem || 'Item...');
+      var leftPart = isSec
+        ? '<span class="simple-checklist-form__badge">' + escapeHtml(editor.dataset.labelSection || 'Section') + '</span>'
+        : '<label class="sc-cb-label sc-form-req-label" title="' + escapeHtml(editor.dataset.labelRequired || 'Required') + '">' +
+            '<input type="checkbox" class="sc-tpl-req"' + (isReq ? ' checked="checked"' : '') + ' />' +
+            '<span class="sc-cb-icon sc-cb-icon--req">!</span>' +
+          '</label>';
+
+      row.innerHTML =
+        '<span class="simple-checklist__handle sc-tpl-handle">&#8942;&#8942;</span>' +
+        leftPart +
+        '<input type="text" class="sc-tpl-editor__input" maxlength="' + maxLen + '" placeholder="' + escapeHtml(ph) + '" />' +
+        '<span class="sc-color-picker-wrap' + (color ? ' has-custom-color' : '') + '">' +
+          '<input type="hidden" class="sc-form-color-val" value="' + escapeHtml(color || '') + '" />' +
+          '<input type="color" class="sc-form-color-picker" value="' + escapeHtml(color || '#00205b') + '" title="' + escapeHtml(editor.dataset.labelColor || 'Color') + '" />' +
+          '<button type="button" class="sc-form-color-clear" title="' + escapeHtml(editor.dataset.labelColorClear || 'Reset') + '" style="' + (color ? '' : 'display:none;') + '">&times;</button>' +
+        '</span>' +
+        '<span class="sc-row-menu-wrap">' +
+          '<button type="button" class="sc-row-menu-btn">&#8942;</button>' +
+          '<span class="sc-row-menu" style="display:none;">' +
+            '<button type="button" class="sc-row-menu__item sc-tpl-row-up">&#8593; ' + escapeHtml(editor.dataset.labelUp || 'Up') + '</button>' +
+            '<button type="button" class="sc-row-menu__item sc-tpl-row-down">&#8595; ' + escapeHtml(editor.dataset.labelDown || 'Down') + '</button>' +
+            '<button type="button" class="sc-row-menu__item sc-row-menu__item--danger sc-tpl-row-del">&times; ' + escapeHtml(editor.dataset.labelDelete || 'Delete') + '</button>' +
+          '</span>' +
+        '</span>';
+
+      var inp = row.querySelector('.sc-tpl-editor__input');
+      if (inp && subject) inp.value = subject;
+      return row;
+    }
+
+    function parseTextLinesIntoRows(text, replaceAll) {
+      if (replaceAll) rowsWrap.innerHTML = '';
+      (text || '').split(/\r?\n/).forEach(function (rawLine) {
+        var line = rawLine.trim();
+        if (!line) return;
+        var color = '';
+        var cm = line.match(/\s*\[(#[0-9a-fA-F]{6})\]\s*$/);
+        if (cm) {
+          color = cm[1];
+          line = line.replace(/\s*\[(#[0-9a-fA-F]{6})\]\s*$/, '').trim();
+        }
+        var isSec = /^(##|--)\s+/.test(line);
+        var isReq = false;
+        if (isSec) {
+          line = line.replace(/^(##|--)\s+/, '').trim();
+        } else if (/^[!*]\s+/.test(line)) {
+          isReq = true;
+          line = line.replace(/^[!*]\s+/, '').trim();
+        }
+        if (line) rowsWrap.appendChild(createTplRow(isSec, line, isReq, color));
+      });
+      applyTplGradients();
+      serializeRowsToTextarea();
+    }
+
+    function getTplGroup(row) {
+      var all = Array.from(rowsWrap.querySelectorAll('.sc-tpl-editor__row'));
+      var idx = all.indexOf(row);
+      if (idx === -1) return [row];
+      if (row.dataset.isSection !== '1') return [row];
+      var grp = [row];
+      for (var k = idx + 1; k < all.length; k++) {
+        if (all[k].dataset.isSection === '1') break;
+        grp.push(all[k]);
+      }
+      return grp;
+    }
+
+    editor.addEventListener('click', function (e) {
+      if (e.target.closest('#sc-tpl-add-item')) {
+        var r = createTplRow(false, '', false, '');
+        rowsWrap.appendChild(r);
+        applyTplGradients();
+        r.querySelector('.sc-tpl-editor__input').focus();
+        return;
+      }
+      if (e.target.closest('#sc-tpl-add-section')) {
+        var rs = createTplRow(true, '', false, '');
+        rowsWrap.appendChild(rs);
+        applyTplGradients();
+        rs.querySelector('.sc-tpl-editor__input').focus();
+        return;
+      }
+      if (e.target.closest('#sc-tpl-bulk-toggle')) {
+        if (bulkBox) bulkBox.style.display = (bulkBox.style.display === 'none') ? 'flex' : 'none';
+        if (bulkBox && bulkBox.style.display !== 'none' && bulkText) bulkText.focus();
+        return;
+      }
+      if (e.target.closest('#sc-tpl-bulk-cancel')) {
+        if (bulkBox) bulkBox.style.display = 'none';
+        return;
+      }
+      if (e.target.closest('#sc-tpl-bulk-apply')) {
+        if (bulkText && bulkText.value.trim()) {
+          parseTextLinesIntoRows(bulkText.value, false);
+          bulkText.value = '';
+        }
+        if (bulkBox) bulkBox.style.display = 'none';
+        return;
+      }
+      if (e.target.closest('#sc-tpl-mode-toggle')) {
+        isTextMode = !isTextMode;
+        if (isTextMode) {
+          serializeRowsToTextarea();
+          rowsWrap.style.display = 'none';
+          if (rawWrap) rawWrap.style.display = 'block';
+          if (modeBtn) modeBtn.textContent = editor.dataset.labelVisualMode || 'Visual editor';
+        } else {
+          parseTextLinesIntoRows(rawTextarea ? rawTextarea.value : '', true);
+          rowsWrap.style.display = 'flex';
+          if (rawWrap) rawWrap.style.display = 'none';
+          if (modeBtn) modeBtn.textContent = editor.dataset.labelTextMode || 'Text mode';
+        }
+        return;
+      }
+
+      var menuBtn = e.target.closest('.sc-row-menu-btn');
+      if (menuBtn) {
+        var menu = menuBtn.closest('.sc-row-menu-wrap').querySelector('.sc-row-menu');
+        var wasOpen = menu && menu.style.display !== 'none';
+        editor.querySelectorAll('.sc-row-menu').forEach(function (m) { m.style.display = 'none'; });
+        if (menu && !wasOpen) menu.style.display = 'flex';
+        return;
+      }
+      if (!e.target.closest('.sc-row-menu-wrap')) {
+        editor.querySelectorAll('.sc-row-menu').forEach(function (m) { m.style.display = 'none'; });
+      }
+
+      var clrBtn = e.target.closest('.sc-form-color-clear');
+      if (clrBtn) {
+        var rowC = clrBtn.closest('.sc-tpl-editor__row');
+        if (rowC) {
+          setRowColor(rowC, '');
+          applyTplGradients();
+          serializeRowsToTextarea();
+        }
+        return;
+      }
+
+      var upBtn = e.target.closest('.sc-tpl-row-up');
+      var dnBtn = e.target.closest('.sc-tpl-row-down');
+      if (upBtn || dnBtn) {
+        var mRow = e.target.closest('.sc-tpl-editor__row');
+        var grp = getTplGroup(mRow);
+        if (upBtn) {
+          var prev = grp[0].previousElementSibling;
+          if (prev) {
+            if (mRow.dataset.isSection === '1') {
+              while (prev && prev.dataset.isSection !== '1' && prev.previousElementSibling) prev = prev.previousElementSibling;
+            }
+            grp.forEach(function (g) { rowsWrap.insertBefore(g, prev); });
+          }
+        } else {
+          var after = grp[grp.length - 1].nextElementSibling;
+          if (after) {
+            var targetAfter = mRow.dataset.isSection === '1' ? getTplGroup(after).slice(-1)[0].nextElementSibling : after.nextElementSibling;
+            grp.forEach(function (g) { rowsWrap.insertBefore(g, targetAfter); });
+          }
+        }
+        editor.querySelectorAll('.sc-row-menu').forEach(function (m) { m.style.display = 'none'; });
+        applyTplGradients();
+        serializeRowsToTextarea();
+        return;
+      }
+
+      var delBtn = e.target.closest('.sc-tpl-row-del');
+      if (delBtn) {
+        var dRow = delBtn.closest('.sc-tpl-editor__row');
+        if (!dRow) return;
+        var subj = ((dRow.querySelector('.sc-tpl-editor__input') || {}).value || '').trim();
+        var msg = subj
+          ? (editor.dataset.msgConfirmDeleteNamed || 'Delete "%{subject}"?').replace('%{subject}', subj)
+          : (editor.dataset.msgConfirmDelete || 'Delete this item?');
+        if (!confirm(msg)) return;
+        dRow.remove();
+        applyTplGradients();
+        serializeRowsToTextarea();
+      }
+    });
+
+    editor.addEventListener('input', function (e) {
+      if (e.target.classList.contains('sc-form-color-picker')) {
+        var rowP = e.target.closest('.sc-tpl-editor__row');
+        if (rowP) {
+          setRowColor(rowP, e.target.value);
+          applyTplGradients();
+        }
+      }
+      if (!isTextMode) serializeRowsToTextarea();
+    });
+
+    editor.addEventListener('change', function () {
+      if (!isTextMode) serializeRowsToTextarea();
+    });
+
+    var draggedTplGroup = [];
+    rowsWrap.addEventListener('dragstart', function (e) {
+      var r = e.target.closest('.sc-tpl-editor__row');
+      if (!r) return;
+      draggedTplGroup = getTplGroup(r);
+      draggedTplGroup.forEach(function (g) { g.classList.add('is-dragging'); });
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', 'sc-tpl-row');
+    });
+    rowsWrap.addEventListener('dragend', function () {
+      draggedTplGroup.forEach(function (g) { g.classList.remove('is-dragging'); });
+      rowsWrap.querySelectorAll('.is-drag-over').forEach(function (el) { el.classList.remove('is-drag-over'); });
+      draggedTplGroup = [];
+    });
+    rowsWrap.addEventListener('dragover', function (e) {
+      if (!draggedTplGroup.length) return;
+      var target = e.target.closest('.sc-tpl-editor__row');
+      if (!target || draggedTplGroup.indexOf(target) !== -1) return;
+      e.preventDefault();
+      rowsWrap.querySelectorAll('.is-drag-over').forEach(function (el) { el.classList.remove('is-drag-over'); });
+      target.classList.add('is-drag-over');
+    });
+    rowsWrap.addEventListener('drop', function (e) {
+      if (!draggedTplGroup.length) return;
+      var target = e.target.closest('.sc-tpl-editor__row');
+      if (!target || draggedTplGroup.indexOf(target) !== -1) return;
+      e.preventDefault();
+      var rect = target.getBoundingClientRect();
+      var refNode = (e.clientY > rect.top + rect.height / 2) ? target.nextElementSibling : target;
+      draggedTplGroup.forEach(function (g) { rowsWrap.insertBefore(g, refNode); });
+      applyTplGradients();
+      serializeRowsToTextarea();
+    });
+
+    var parentForm = editor.closest('form');
+    if (parentForm) {
+      parentForm.addEventListener('submit', function () {
+        if (!isTextMode) serializeRowsToTextarea();
+      });
+    }
+
+    applyTplGradients();
+  }
+
   function boot() {
     initShowPanel();
     initIssueFormDelegation();
     initSettingsCategories();
     initSettingsStatuses();
     initGanttOptionCheckbox();
+    initTemplateEditor();
   }
 
   document.addEventListener('DOMContentLoaded', boot);

@@ -159,3 +159,33 @@ ru:
   label_simple_checklist_no_date: "без даты"
 
   label_simple_checklist_gantt_show: "Показывать чек-листы"
+
+  text_simple_checklist_confirm_delete: "Вы уверены, что хотите удалить этот пункт чек-листа?"
+  label_simple_checklist_lock_toggle: "Заблокировать / разблокировать от случайного удаления"
+  label_simple_checklist_lock_legend: "Замок от случайного удаления"
+  error_simple_checklist_item_user_locked: "Пункт заблокирован замком. Снимите замок перед редактированием или удалением."
+
+  label_simple_checklist_lock_short: "Заблокировать"
+  label_simple_checklist_unlock_short: "Разблокировать"
+  text_simple_checklist_confirm_delete_named: "Вы уверены, что хотите удалить «%{subject}»?"
+  label_simple_checklist_max_item_length: "Макс. длина пункта (символов)"
+  label_simple_checklist_max_section_length: "Макс. длина раздела (символов)"
+  text_simple_checklist_max_length_hint: "Диапазон: от 10 до 512 символов (по умолчанию 512)"
+
+  label_simple_checklist_setting_show_tpl_label: "Показывать подпись шаблона в списках"
+  text_simple_checklist_setting_show_tpl_label_info: "Отображать название шаблона возле разделов и пунктов, добавленных из шаблона."
+  label_simple_checklist_template_tag: "Шаблон"
+  label_simple_checklist_text_mode: "Текстовый режим"
+  label_simple_checklist_visual_mode: "Визуальный редактор"
+
+  label_simple_checklist_setting_require_comment: "Требовать комментарий при редактировании чек-листа"
+  text_simple_checklist_setting_require_comment_info: "При изменении чек-листа в существующей задаче необходимо заполнить поле «Примечания»."
+  error_simple_checklist_comment_required: "Для сохранения изменений в чек-листе необходимо добавить комментарий к задаче."
+  text_simple_checklist_comment_required_hint: "При изменении чек-листа обязательно добавьте комментарий"
+
+  label_simple_checklist_comments_per_page: "Комментариев на страницу"
+  label_simple_checklist_files_per_page: "Файлов на страницу"
+  text_simple_checklist_per_page_hint: "Количество элементов на одной странице в обратном порядке (1..50, по умолчанию 6)."
+  text_simple_checklist_per_page_override_hint: "Пусто = наследовать глобальное (сейчас: %{val})."
+  label_simple_checklist_unread_comments: "Новые комментарии"
+  label_simple_checklist_unread_files: "Новые файлы"

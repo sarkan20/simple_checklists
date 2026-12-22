@@ -44,5 +44,43 @@ module SimpleChecklists
     def enforce_issue_due_date?(project = nil)
       resolve_value(:enforce_issue_due_date, project) == '1'
     end
+
+    def show_template_label?(project = nil)
+      resolve_value(:show_template_label, project) != '0'
+    end
+
+    def require_comment_on_edit?(project = nil)
+      resolve_value(:require_comment_on_edit, project) != '0'
+    end
+
+    def comments_per_page(project = nil)
+      val = resolve_value(:comments_per_page, project).to_i
+      val = 6 if val <= 0
+      val.clamp(1, 50)
+    end
+
+    def files_per_page(project = nil)
+      val = resolve_value(:files_per_page, project).to_i
+      val = 6 if val <= 0
+      val.clamp(1, 50)
+    end
+
+    def global_max_file_size_kb
+      val = settings['max_file_size_kb'].to_i
+      val = SimpleChecklistProjectSetting::MAX_ALLOWED_FILE_SIZE_KB if val <= 0
+      val.clamp(1, SimpleChecklistProjectSetting::MAX_ALLOWED_FILE_SIZE_KB)
+    end
+
+    def global_max_item_length
+      val = settings['max_item_length'].to_i
+      val = SimpleChecklistProjectSetting::MAX_SUBJECT_LENGTH if val <= 0
+      val.clamp(SimpleChecklistProjectSetting::MIN_SUBJECT_LENGTH, SimpleChecklistProjectSetting::MAX_SUBJECT_LENGTH)
+    end
+
+    def global_max_section_length
+      val = settings['max_section_length'].to_i
+      val = SimpleChecklistProjectSetting::MAX_SUBJECT_LENGTH if val <= 0
+      val.clamp(SimpleChecklistProjectSetting::MIN_SUBJECT_LENGTH, SimpleChecklistProjectSetting::MAX_SUBJECT_LENGTH)
+    end
   end
 end

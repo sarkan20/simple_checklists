@@ -1,4 +1,8 @@
 <%= error_messages_for @template %>
+<% proj_setting = SimpleChecklistProjectSetting.for_project(@project) %>
+<% max_item_len = proj_setting.effective_max_item_length %>
+<% max_sec_len = proj_setting.effective_max_section_length %>
+<% parsed_entries = @template.parsed_items %>
 
 <div class="box tabular">
   <p>
@@ -29,7 +33,89 @@
 
   <p>
     <%= f.label :template_items, l(:label_simple_checklist_template_items) %>
-    <%= f.text_area :template_items, rows: 12, cols: 60, required: true %>
-    <em class="info"><%= l(:text_simple_checklist_template_items_hint) %></em>
+    <span id="sc-tpl-editor"
+          class="sc-tpl-editor"
+          data-max-item-length="<%= max_item_len %>"
+          data-max-section-length="<%= max_sec_len %>"
+          data-label-section="<%= l(:label_simple_checklist_section) %>"
+          data-label-required="<%= l(:label_simple_checklist_required) %>"
+          data-label-color="<%= l(:label_simple_checklist_color) %>"
+          data-label-color-clear="<%= l(:label_simple_checklist_color_clear) %>"
+          data-label-up="<%= l(:label_simple_checklist_move_up) %>"
+          data-label-down="<%= l(:label_simple_checklist_move_down) %>"
+          data-label-delete="<%= l(:button_delete) %>"
+          data-label-text-mode="<%= l(:label_simple_checklist_text_mode) %>"
+          data-label-visual-mode="<%= l(:label_simple_checklist_visual_mode) %>"
+          data-placeholder-item="<%= l(:label_simple_checklist_add_placeholder) %>"
+          data-placeholder-section="<%= l(:label_simple_checklist_section_placeholder) %>"
+          data-msg-confirm-delete="<%= l(:text_simple_checklist_confirm_delete) %>"
+          data-msg-confirm-delete-named="<%= l(:text_simple_checklist_confirm_delete_named) %>">
+      <span class="sc-tpl-editor__toolbar">
+        <button type="button" id="sc-tpl-add-item" class="simple-checklist__add-btn">
+          + <%= l(:label_simple_checklist_add_item) %>
+        </button>
+        <button type="button" id="sc-tpl-add-section" class="simple-checklist__add-btn simple-checklist__add-btn--secondary">
+          + <%= l(:label_simple_checklist_add_section) %>
+        </button>
+        <button type="button" id="sc-tpl-bulk-toggle" class="simple-checklist__add-btn simple-checklist__add-btn--secondary">
+          <%= l(:label_simple_checklist_bulk_paste) %>
+        </button>
+        <button type="button" id="sc-tpl-mode-toggle" class="simple-checklist__add-btn simple-checklist__add-btn--secondary">
+          <%= l(:label_simple_checklist_text_mode) %>
+        </button>
+      </span>
+
+      <span id="sc-tpl-bulk-box" class="sc-bulk-paste-box" style="display:none;">
+        <textarea id="sc-tpl-bulk-text" rows="5" class="sc-bulk-paste-textarea" placeholder="<%= l(:text_simple_checklist_bulk_paste_hint) %>"></textarea>
+        <span class="sc-tpl-editor__toolbar">
+          <button type="button" id="sc-tpl-bulk-apply" class="simple-checklist__add-btn"><%= l(:button_add) %></button>
+          <button type="button" id="sc-tpl-bulk-cancel" class="simple-checklist__add-btn simple-checklist__add-btn--secondary"><%= l(:button_cancel) %></button>
+        </span>
+      </span>
+
+      <span id="sc-tpl-editor-rows" class="sc-tpl-editor__rows">
+        <% parsed_entries.each do |entry| %>
+          <% is_sec = entry[:is_section] %>
+          <% col = entry[:color].to_s %>
+          <span class="sc-tpl-editor__row <%= is_sec ? 'is-section' : '' %> <%= col.present? ? 'has-color' : '' %>"
+                draggable="true"
+                data-is-section="<%= is_sec ? '1' : '0' %>"
+                <% if col.present? %>style="--sc-item-color: <%= col %>;"<% end %>>
+            <span class="simple-checklist__handle sc-tpl-handle">&#8942;&#8942;</span>
+            <% if is_sec %>
+              <span class="simple-checklist-form__badge"><%= l(:label_simple_checklist_section) %></span>
+            <% else %>
+              <label class="sc-cb-label sc-form-req-label" title="<%= l(:label_simple_checklist_required) %>">
+                <input type="checkbox" class="sc-tpl-req" <%= 'checked="checked"' if entry[:is_required] %> />
+                <span class="sc-cb-icon sc-cb-icon--req">!</span>
+              </label>
+            <% end %>
+            <input type="text"
+                   class="sc-tpl-editor__input"
+                   value="<%= entry[:subject] %>"
+                   maxlength="<%= is_sec ? max_sec_len : max_item_len %>"
+                   placeholder="<%= is_sec ? l(:label_simple_checklist_section_placeholder) : l(:label_simple_checklist_add_placeholder) %>" />
+            <span class="sc-color-picker-wrap <%= col.present? ? 'has-custom-color' : '' %>">
+              <input type="hidden" class="sc-form-color-val" value="<%= col %>" />
+              <input type="color" class="sc-form-color-picker" value="<%= col.presence || '#00205b' %>" title="<%= l(:label_simple_checklist_color) %>" />
+              <button type="button" class="sc-form-color-clear" title="<%= l(:label_simple_checklist_color_clear) %>" style="<%= col.present? ? '' : 'display:none;' %>">&times;</button>
+            </span>
+            <span class="sc-row-menu-wrap">
+              <button type="button" class="sc-row-menu-btn">&#8942;</button>
+              <span class="sc-row-menu" style="display:none;">
+                <button type="button" class="sc-row-menu__item sc-tpl-row-up">&#8593; <%= l(:label_simple_checklist_move_up) %></button>
+                <button type="button" class="sc-row-menu__item sc-tpl-row-down">&#8595; <%= l(:label_simple_checklist_move_down) %></button>
+                <button type="button" class="sc-row-menu__item sc-row-menu__item--danger sc-tpl-row-del">&times; <%= l(:button_delete) %></button>
+              </span>
+            </span>
+          </span>
+        <% end %>
+      </span>
+
+      <span id="sc-tpl-raw-wrap" style="display:none;">
+        <%= f.text_area :template_items, id: 'sc-tpl-raw-textarea', rows: 12, cols: 60 %>
+        <em class="info"><%= l(:text_simple_checklist_template_items_hint) %></em>
+      </span>
+    </span>
   </p>
 </div>

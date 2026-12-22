@@ -19,8 +19,10 @@ class SimpleChecklistProjectSettingsController < ApplicationController
   def setting_params
     params.require(:simple_checklist_project_setting).permit(
       :allowed_extensions, :denied_extensions, :max_file_size_kb,
+      :max_item_length, :max_section_length,
+      :comments_per_page, :files_per_page,
       :issue_done_ratio, :block_issue_closing, :save_log,
-      :shift_dates_with_issue, :enforce_issue_due_date
+      :shift_dates_with_issue, :enforce_issue_due_date, :show_template_label, :require_comment_on_edit
     )
   end
 end
