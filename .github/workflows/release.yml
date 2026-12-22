@@ -1,0 +1,78 @@
+name: Auto Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag name to release (defaults to latest tag, e.g. v3.1.0)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine tag and build release archives
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [[ -n "${INPUT_TAG}" ]]; then
+            TAG="${INPUT_TAG}"
+          else
+            TAG="$(git describe --tags --abbrev=0)"
+          fi
+
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+          # Extract section for this version from CHANGELOG.md
+          awk -v ver="## [${VERSION}]" '
+            index($0, ver) == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > RELEASE_NOTES.md
+
+          if [[ ! -s RELEASE_NOTES.md ]]; then
+            echo "Release Simple Checklists ${TAG} for Redmine 6.0+ / 7.0+." > RELEASE_NOTES.md
+          fi
+
+          # Build clean archives with top-level simple_checklists/ folder
+          git archive --format=zip --prefix=simple_checklists/ "${TAG}" -o "simple_checklists-${TAG}.zip"
+          git archive --format=tar.gz --prefix=simple_checklists/ "${TAG}" -o "simple_checklists-${TAG}.tar.gz"
+          ls -lh "simple_checklists-${TAG}.zip" "simple_checklists-${TAG}.tar.gz"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" \
+              --title "Simple Checklists ${TAG}" \
+              --notes-file RELEASE_NOTES.md
+            gh release upload "${TAG}" \
+              "simple_checklists-${TAG}.zip" \
+              "simple_checklists-${TAG}.tar.gz" \
+              --clobber
+          else
+            gh release create "${TAG}" \
+              "simple_checklists-${TAG}.zip" \
+              "simple_checklists-${TAG}.tar.gz" \
+              --title "Simple Checklists ${TAG}" \
+              --notes-file RELEASE_NOTES.md
+          fi
