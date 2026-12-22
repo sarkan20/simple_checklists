@@ -1270,7 +1270,7 @@
     if (!optionsFs || document.getElementById('sc-gantt-show-checklists')) return;
 
     var params = new URLSearchParams(window.location.search);
-    var checked = params.get('show_checklists') === '1';
+    var checked = params.get('show_checklists') !== '0';
     var metaLabel = document.querySelector('meta[name="sc-gantt-show-checklists-label"]');
     var labelText = metaLabel ? metaLabel.getAttribute('content') : 'Checklists';
 
@@ -1279,7 +1279,8 @@
     var wrap = document.createElement('label');
     wrap.className = 'sc-gantt-opt-label';
     wrap.style.marginLeft = '12px';
-    wrap.innerHTML = '<input type="checkbox" id="sc-gantt-show-checklists" name="show_checklists" value="1"' +
+    wrap.innerHTML = '<input type="hidden" name="show_checklists" value="0" />' +
+                     '<input type="checkbox" id="sc-gantt-show-checklists" name="show_checklists" value="1"' +
                      (checked ? ' checked="checked"' : '') + ' /> ' + escapeHtml(labelText);
     container.appendChild(wrap);
   }

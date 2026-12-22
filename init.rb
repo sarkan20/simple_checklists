@@ -4,7 +4,7 @@ Redmine::Plugin.register :simple_checklists do
   name 'Simple Checklists'
   author 'Ihor Poliakov'
   description 'Native Redmine 7.0+ Checklists PRO plugin with sections, drag & drop, progress sync, close guard, history, templates, filters, and REST API'
-  version '3.0.0'
+  version '3.1.0'
   url 'https://github.com/sarkan20/simple_checklists'
   requires_redmine version_or_higher: '6.0.0'
 
