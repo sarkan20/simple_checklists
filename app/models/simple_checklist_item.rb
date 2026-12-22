@@ -17,8 +17,8 @@ class SimpleChecklistItem < ApplicationRecord
            dependent: :destroy
 
   acts_as_attachable view_permission: :view_checklists,
-                     edit_permission: :edit_checklists,
-                     delete_permission: :edit_checklists
+                     edit_permission: :attach_checklist_files,
+                     delete_permission: :attach_checklist_files
 
   acts_as_searchable columns: ["#{table_name}.subject"],
                      project_key: "#{Issue.table_name}.project_id",

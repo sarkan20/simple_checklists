@@ -301,10 +301,44 @@
 
 .simple-checklist-form__row.is-dragging {
   opacity: 0.45;
+  box-shadow: 0 2px 8px rgba(0, 32, 91, 0.18);
+  border-color: #00205b;
 }
 
 .simple-checklist-form__row.is-drag-over {
   border-top: 2px solid #3e8e8b;
+}
+
+.sc-form-handle {
+  touch-action: none;
+  padding: 2px 4px;
+}
+
+body.sc-is-dragging-row,
+body.sc-is-dragging-row * {
+  user-select: none !important;
+  cursor: grabbing !important;
+}
+
+.sc-drop-indicator {
+  display: block;
+  position: relative;
+  height: 3px;
+  margin: 2px 0;
+  background: #0052cc;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.sc-drop-indicator::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #0052cc;
 }
 
 .simple-checklist-form__remove {
@@ -482,9 +516,14 @@
   background: linear-gradient(90deg, color-mix(in srgb, var(--sc-item-color) 11%, #ffffff) 0%, #ffffff 78%);
 }
 
+.simple-checklist__item.is-in-section,
+.simple-checklist-form__row.is-in-section {
+  margin-left: 22px;
+}
+
 .simple-checklist__item.inherits-section-color,
 .simple-checklist-form__row.inherits-section-color {
-  margin-left: 10px;
+  margin-left: 22px;
 }
 
 /* Required badge, assignee, and due date */

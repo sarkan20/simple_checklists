@@ -189,3 +189,6 @@ en:
   text_simple_checklist_per_page_override_hint: "Empty = inherit global (currently: %{val})."
   label_simple_checklist_unread_comments: "New comments"
   label_simple_checklist_unread_files: "New files"
+
+  permission_comment_checklists: "Comment on checklist items"
+  permission_attach_checklist_files: "Attach files to checklists"

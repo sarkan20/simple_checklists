@@ -660,17 +660,27 @@
   function applyFormSectionGradients(rowsWrap) {
     if (!rowsWrap) return;
     var currentSectionColor = '';
+    var inSection = false;
+    var prevTplId = '';
     getVisibleFormRows(rowsWrap).forEach(function (row) {
+      var tplId = row.dataset.templateId || '';
+      if (tplId !== prevTplId) {
+        currentSectionColor = '';
+        inSection = false;
+        prevTplId = tplId;
+      }
       var isSec = row.classList.contains('is-section');
       var valInp = row.querySelector('.sc-form-color-val');
       var ownColor = valInp ? valInp.value : '';
       var effective = '';
       if (isSec) {
+        inSection = true;
         currentSectionColor = ownColor;
         effective = currentSectionColor;
       } else {
         effective = ownColor || currentSectionColor;
       }
+      row.classList.toggle('is-in-section', !isSec && inSection);
       if (effective) {
         row.classList.add('has-color');
         row.classList.toggle('inherits-section-color', !isSec && !ownColor && !!currentSectionColor);
@@ -773,7 +783,6 @@
         : '';
       html = bulkCb + html + tplBadgeHtml + '<span class="simple-checklist-form__lock" title="' + lockHint + '">&#128274;</span>';
     } else {
-      row.draggable = true;
       var upTitle = (addItemBtn && addItemBtn.dataset.labelUp) ? addItemBtn.dataset.labelUp : 'Move up';
       var downTitle = (addItemBtn && addItemBtn.dataset.labelDown) ? addItemBtn.dataset.labelDown : 'Move down';
       html = bulkCb + '<span class="simple-checklist__handle sc-form-handle sc-lockable-ctrl">&#8942;&#8942;</span>' + html +
@@ -911,9 +920,11 @@
     var rows = getVisibleFormRows(rowsWrap);
     var start = rows.indexOf(sectionRow);
     if (start === -1) return [sectionRow];
+    var secTplId = sectionRow.dataset.templateId || '';
     var group = [sectionRow];
     for (var i = start + 1; i < rows.length; i++) {
       if (rows[i].classList.contains('is-section')) break;
+      if ((rows[i].dataset.templateId || '') !== secTplId) break;
       group.push(rows[i]);
     }
     return group;
@@ -1309,34 +1320,57 @@
         });
       }
 
+      function applyRowUserLockState(targetRow, lockedState, metaObj) {
+        if (!targetRow || targetRow.classList.contains('is-template-locked')) return;
+        var lv = targetRow.querySelector('.sc-form-lock-val');
+        var si = targetRow.querySelector('.simple-checklist-form__input');
+        var isPersistedSec = targetRow.dataset.sectionPersisted === '1';
+        if (lv) lv.value = lockedState ? '1' : '0';
+        targetRow.classList.toggle('is-user-locked', lockedState);
+        if (si) {
+          var ro = lockedState || isPersistedSec;
+          si.readOnly = ro;
+          si.classList.toggle('is-readonly', ro);
+        }
+        var cw = targetRow.querySelector('.sc-color-picker-wrap');
+        if (cw) cw.classList.toggle('is-color-locked', lockedState);
+        var bb = targetRow.querySelector('.sc-form-lock-badge');
+        if (bb) {
+          bb.classList.toggle('is-user-locked', lockedState);
+          bb.style.display = lockedState ? '' : 'none';
+        }
+        var mlb = targetRow.querySelector('.sc-row-menu .sc-form-lock-btn');
+        if (mlb) {
+          mlb.classList.toggle('is-user-locked', lockedState);
+          mlb.innerHTML = (lockedState ? '&#128275; ' : '&#128274; ') + escapeHtml(lockedState ? metaObj.labels.unlockShort : metaObj.labels.lockShort);
+        }
+      }
+
       var lockBtn = e.target.closest('.sc-form-lock-btn');
       if (lockBtn) {
         var lRow = lockBtn.closest('.simple-checklist-form__row');
+        var rowsWrapL = document.getElementById('simple-checklist-form-rows');
         if (!lRow) return;
+        var metaL = getFormMeta();
         var lockVal = lRow.querySelector('.sc-form-lock-val');
-        var subjInp = lRow.querySelector('.simple-checklist-form__input');
         var nowLocked = !(lockVal && lockVal.value === '1');
-        if (lockVal) lockVal.value = nowLocked ? '1' : '0';
-        lRow.classList.toggle('is-user-locked', nowLocked);
-        lRow.draggable = !nowLocked;
-        if (subjInp) {
-          subjInp.readOnly = nowLocked;
-          subjInp.classList.toggle('is-readonly', nowLocked);
+
+        // Prevent unlocking a child item while its parent section is locked
+        if (!nowLocked && !lRow.classList.contains('is-section') && rowsWrapL) {
+          var pSecL = getParentSectionRow(rowsWrapL, lRow);
+          if (pSecL && pSecL.classList.contains('is-user-locked')) {
+            var lMenu0 = lRow.querySelector('.sc-row-menu');
+            if (lMenu0) lMenu0.style.display = 'none';
+            return;
+          }
         }
-        var colorWrap = lRow.querySelector('.sc-color-picker-wrap');
-        if (colorWrap) {
-          colorWrap.classList.toggle('is-color-locked', nowLocked || lRow.classList.contains('is-template-locked'));
-        }
-        var badgeBtn = lRow.querySelector('.sc-form-lock-badge');
-        if (badgeBtn) {
-          badgeBtn.classList.toggle('is-user-locked', nowLocked);
-          badgeBtn.style.display = nowLocked ? '' : 'none';
-        }
-        var menuLockBtn = lRow.querySelector('.sc-row-menu .sc-form-lock-btn');
-        if (menuLockBtn) {
-          var metaL = getFormMeta();
-          menuLockBtn.classList.toggle('is-user-locked', nowLocked);
-          menuLockBtn.innerHTML = (nowLocked ? '&#128275; ' : '&#128274; ') + escapeHtml(nowLocked ? metaL.labels.unlockShort : metaL.labels.lockShort);
+
+        if (lRow.classList.contains('is-section') && rowsWrapL) {
+          getSectionGroupRows(rowsWrapL, lRow).forEach(function (gRow) {
+            applyRowUserLockState(gRow, nowLocked, metaL);
+          });
+        } else {
+          applyRowUserLockState(lRow, nowLocked, metaL);
         }
         var lMenu = lRow.querySelector('.sc-row-menu');
         if (lMenu) lMenu.style.display = 'none';
@@ -1369,53 +1403,137 @@
       }
     });
 
-    // Group Drag & Drop: dragging a section moves section + all its child items; dragging an item moves only that item
+    // Pointer-based Group Drag & Drop via handle (⋮⋮) with live blue drop-indicator line
+    // Immune to Redmine's native form file-drop zone and input selection quirks
     var draggedFormRow = null;
     var draggedGroup = [];
-    document.addEventListener('dragstart', function (e) {
-      var row = e.target.closest('#simple-checklist-form-rows .simple-checklist-form__row:not(.is-locked):not(.is-user-locked)');
-      if (!row) return;
-      var rowsWrapS = document.getElementById('simple-checklist-form-rows');
-      draggedFormRow = row;
-      draggedGroup = (row.classList.contains('is-section') && rowsWrapS) ? getSectionGroupRows(rowsWrapS, row) : [row];
-      draggedGroup.forEach(function (r) { r.classList.add('is-dragging'); });
-      e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', 'sc-row');
-    });
+    var dropIndicator = null;
+    var dropTargetRef = null;
 
-    document.addEventListener('dragend', function () {
+    function ensureDropIndicator() {
+      if (!dropIndicator) {
+        dropIndicator = document.createElement('span');
+        dropIndicator.className = 'sc-drop-indicator';
+      }
+      return dropIndicator;
+    }
+
+    function cleanupFormDrag() {
       draggedGroup.forEach(function (r) { r.classList.remove('is-dragging'); });
-      document.querySelectorAll('#simple-checklist-form-rows .is-drag-over').forEach(function (el) {
-        el.classList.remove('is-drag-over');
-      });
+      if (dropIndicator && dropIndicator.parentNode) {
+        dropIndicator.parentNode.removeChild(dropIndicator);
+      }
+      document.body.classList.remove('sc-is-dragging-row');
       draggedFormRow = null;
       draggedGroup = [];
-    });
+      dropTargetRef = null;
+    }
 
-    document.addEventListener('dragover', function (e) {
-      if (!draggedFormRow) return;
-      var target = e.target.closest('#simple-checklist-form-rows .simple-checklist-form__row');
-      if (!target || draggedGroup.indexOf(target) !== -1) return;
+    document.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      var handle = e.target && e.target.closest ? e.target.closest('#simple-checklist-form-rows .sc-form-handle') : null;
+      if (!handle) return;
+      var row = handle.closest('.simple-checklist-form__row:not(.is-template-locked):not(.is-user-locked)');
+      if (!row) return;
+      var rowsWrapS = document.getElementById('simple-checklist-form-rows');
+      if (!rowsWrapS) return;
+
       e.preventDefault();
-      document.querySelectorAll('#simple-checklist-form-rows .is-drag-over').forEach(function (el) {
-        el.classList.remove('is-drag-over');
-      });
-      target.classList.add('is-drag-over');
+      draggedFormRow = row;
+      draggedGroup = row.classList.contains('is-section') ? getSectionGroupRows(rowsWrapS, row) : [row];
+      draggedGroup.forEach(function (r) { r.classList.add('is-dragging'); });
+      document.body.classList.add('sc-is-dragging-row');
     });
 
-    document.addEventListener('drop', function (e) {
+    document.addEventListener('pointermove', function (e) {
+      if (!draggedFormRow || draggedGroup.length === 0) return;
+      var rowsWrapM = document.getElementById('simple-checklist-form-rows');
+      if (!rowsWrapM) return;
+
+      var visible = getVisibleFormRows(rowsWrapM).filter(function (r) {
+        return draggedGroup.indexOf(r) === -1;
+      });
+      if (visible.length === 0) return;
+
+      var refNode = null;
+      for (var i = 0; i < visible.length; i++) {
+        var r = visible[i];
+        var rect = r.getBoundingClientRect();
+        var midY = rect.top + rect.height / 2;
+        if (e.clientY < midY) {
+          refNode = r;
+          break;
+        }
+      }
+
+      // Never allow dropping INSIDE a locked template block: snap before or after the whole block
+      if (refNode && refNode.dataset.templateId) {
+        var tid = refNode.dataset.templateId;
+        var tplRows = visible.filter(function (vr) { return vr.dataset.templateId === tid; });
+        if (tplRows.length > 0 && refNode !== tplRows[0]) {
+          var firstRect = tplRows[0].getBoundingClientRect();
+          var lastRect = tplRows[tplRows.length - 1].getBoundingClientRect();
+          var blockMidY = (firstRect.top + lastRect.bottom) / 2;
+          refNode = (e.clientY < blockMidY) ? tplRows[0] : tplRows[tplRows.length - 1].nextElementSibling;
+        }
+      }
+
+      // Never allow dropping INSIDE a user-locked section or between contiguous user-locked items
+      if (refNode) {
+        var lockedParentSec = !refNode.classList.contains('is-section') ? getParentSectionRow(rowsWrapM, refNode) : null;
+        if (lockedParentSec && lockedParentSec.classList.contains('is-user-locked')) {
+          var lGrp = getSectionGroupRows(rowsWrapM, lockedParentSec);
+          var lFirstR = lGrp[0].getBoundingClientRect();
+          var lLastR = lGrp[lGrp.length - 1].getBoundingClientRect();
+          refNode = (e.clientY < (lFirstR.top + lLastR.bottom) / 2) ? lGrp[0] : lGrp[lGrp.length - 1].nextElementSibling;
+        } else if (refNode.classList.contains('is-user-locked')) {
+          var refIdx = visible.indexOf(refNode);
+          if (refIdx > 0 && visible[refIdx - 1].classList.contains('is-user-locked')) {
+            var bStart = refIdx;
+            while (bStart > 0 && visible[bStart - 1].classList.contains('is-user-locked')) bStart--;
+            var bEnd = refIdx;
+            while (bEnd + 1 < visible.length && visible[bEnd + 1].classList.contains('is-user-locked')) bEnd++;
+            var bFirstR = visible[bStart].getBoundingClientRect();
+            var bLastR = visible[bEnd].getBoundingClientRect();
+            refNode = (e.clientY < (bFirstR.top + bLastR.bottom) / 2) ? visible[bStart] : visible[bEnd].nextElementSibling;
+          }
+        }
+      }
+
+      // When dragging a section, avoid splitting another section's children
+      if (draggedFormRow.classList.contains('is-section') && refNode && !refNode.classList.contains('is-section') && !refNode.dataset.templateId) {
+        var parentSec = getParentSectionRow(rowsWrapM, refNode);
+        if (parentSec && draggedGroup.indexOf(parentSec) === -1) {
+          var grp = getSectionGroupRows(rowsWrapM, parentSec);
+          refNode = grp[grp.length - 1].nextElementSibling;
+        }
+      }
+
+      dropTargetRef = refNode;
+      var ind = ensureDropIndicator();
+      if (refNode && refNode.parentNode === rowsWrapM) {
+        rowsWrapM.insertBefore(ind, refNode);
+      } else {
+        rowsWrapM.appendChild(ind);
+      }
+    });
+
+    document.addEventListener('pointerup', function () {
       if (!draggedFormRow || draggedGroup.length === 0) return;
       var rowsWrapD = document.getElementById('simple-checklist-form-rows');
-      var target = e.target.closest('#simple-checklist-form-rows .simple-checklist-form__row');
-      if (!rowsWrapD || !target || draggedGroup.indexOf(target) !== -1) return;
-      e.preventDefault();
-      draggedGroup.forEach(function (r) {
-        rowsWrapD.insertBefore(r, target);
-      });
-      reindexFormPositions(rowsWrapD);
-      applyFormSectionGradients(rowsWrapD);
-      syncSectionDateConstraints(rowsWrapD);
+      if (rowsWrapD && dropIndicator && dropIndicator.parentNode === rowsWrapD) {
+        draggedGroup.forEach(function (r) {
+          rowsWrapD.insertBefore(r, dropIndicator);
+        });
+        dropIndicator.parentNode.removeChild(dropIndicator);
+        reindexFormPositions(rowsWrapD);
+        applyFormSectionGradients(rowsWrapD);
+        syncSectionDateConstraints(rowsWrapD);
+      }
+      cleanupFormDrag();
     });
+
+    document.addEventListener('pointercancel', cleanupFormDrag);
 
     var initRowsWrap = document.getElementById('simple-checklist-form-rows');
     applyFormSectionGradients(initRowsWrap);

@@ -76,12 +76,11 @@ class SimpleChecklistsController < ApplicationController
     new_status_id = params[:status_id].presence&.to_i
     old_status_name = @item.checklist_status&.name || '—'
     old_assignee_name = @item.assigned_to&.name || '—'
-    was_done = @item.is_done?
     @item.status_id = new_status_id
 
     reassigned = false
     new_status = new_status_id ? SimpleChecklistStatus.find_by(id: new_status_id) : nil
-    if !@item.is_section? && new_status&.is_closed? && !was_done &&
+    if !@item.is_section? && new_status.present? &&
        User.current.logged? && @item.assigned_to_id != User.current.id &&
        @project.assignable_users.any? { |u| u.id == User.current.id }
       @item.assigned_to_id = User.current.id

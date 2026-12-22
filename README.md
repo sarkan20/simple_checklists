@@ -1,4 +1,4 @@
-# Simple Checklists v3.5.0 for Redmine 7.0+
+# Simple Checklists v3.6.0 for Redmine 7.0+
 
 Нативний плагін чек-листів рівня PRO для **Redmine 7.0+** (Rails 8.1 / Ruby 4.0 / Propshaft / Zeitwerk).
 

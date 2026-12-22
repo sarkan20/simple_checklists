@@ -106,17 +106,17 @@
             <% locked_template = item.from_template? %>
             <% locked_section = item.is_section? && item.persisted? %>
             <% system_locked = locked_template || locked_section %>
-            <% user_locked = !system_locked && item.is_locked? %>
+            <% user_locked = !locked_template && item.is_locked? %>
             <% input_locked = system_locked || user_locked %>
             <% color_locked = locked_template || user_locked %>
-            <span class="simple-checklist-form__row <%= item.is_section? ? 'is-section' : '' %> <%= system_locked ? 'is-locked' : '' %> <%= user_locked ? 'is-user-locked' : '' %> <%= locked_template ? 'is-template-locked' : '' %> <%= item.color.present? ? 'has-color' : '' %>"
+            <span class="simple-checklist-form__row <%= item.is_section? ? 'is-section' : '' %> <%= locked_template ? 'is-locked is-template-locked' : '' %> <%= locked_section ? 'is-section-persisted' : '' %> <%= user_locked ? 'is-user-locked' : '' %> <%= item.color.present? ? 'has-color' : '' %>"
                   <%= "data-template-id=\"#{item.source_template_id}\"".html_safe if locked_template %>
-                  <%= 'draggable="true"'.html_safe unless (system_locked || user_locked) %>
+                  <%= 'data-section-persisted="1"'.html_safe if locked_section %>
                   <% if item.color.present? %>style="--sc-item-color: <%= item.color %>;"<% end %>>
               <label class="sc-cb-label sc-cb-label--bulk sc-lockable-ctrl" title="<%= l(:label_simple_checklist_select_for_bulk) %>">
                 <input type="checkbox" class="sc-bulk-select" />
               </label>
-              <% unless system_locked %>
+              <% unless locked_template %>
                 <span class="simple-checklist__handle sc-form-handle sc-lockable-ctrl">&#8942;&#8942;</span>
               <% end %>
               <% if item.persisted? %>
@@ -188,11 +188,11 @@
                         style="<%= item.color.present? && !color_locked ? '' : 'display:none;' %>">&times;</button>
               </span>
 
-              <% if system_locked %>
-                <% if show_tpl_label && locked_template && item.source_template %>
+              <% if locked_template %>
+                <% if show_tpl_label && item.source_template %>
                   <span class="sc-tpl-row-badge" title="<%= l(:label_simple_checklist_template_tag) %>: <%= item.source_template.name %>">&#128203; <%= item.source_template.name %></span>
                 <% end %>
-                <span class="simple-checklist-form__lock" title="<%= locked_template ? l(:label_simple_checklist_template_item_locked_hint) : l(:label_simple_checklist_section_locked_hint) %>">&#128274;</span>
+                <span class="simple-checklist-form__lock" title="<%= l(:label_simple_checklist_template_item_locked_hint) %>">&#128274;</span>
               <% else %>
                 <span class="sc-row-menu-wrap">
                   <button type="button"
@@ -206,7 +206,9 @@
                     <button type="button" class="sc-row-menu__item sc-form-lock-btn <%= user_locked ? 'is-user-locked' : '' %>">
                       <%= user_locked ? '&#128275;'.html_safe : '&#128274;'.html_safe %> <%= user_locked ? l(:label_simple_checklist_unlock_short) : l(:label_simple_checklist_lock_short) %>
                     </button>
-                    <button type="button" class="sc-row-menu__item sc-row-menu__item--danger simple-checklist-form__remove">&times; <%= l(:button_delete) %></button>
+                    <% unless locked_section %>
+                      <button type="button" class="sc-row-menu__item sc-row-menu__item--danger simple-checklist-form__remove">&times; <%= l(:button_delete) %></button>
+                    <% end %>
                   </span>
                 </span>
               <% end %>

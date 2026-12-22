@@ -1,4 +1,4 @@
-# Simple Checklists — User Guide (v3.5.0)
+# Simple Checklists — User Guide (v3.6.0)
 
 This guide covers all features of the **Simple Checklists** plugin for **Redmine 6.0+ / 7.0+**: setup, permissions, checklists editing, assignees, SLA traffic lights, templates, custom statuses, comments, file attachments, Gantt/Timeline integration, and REST API.
 
@@ -30,7 +30,9 @@ This guide covers all features of the **Simple Checklists** plugin for **Redmine
 | Permission | Capabilities |
 |---|---|
 | **View checklists** (`view_checklists`) | View checklists on issues, use quick filters, view progress column and Gantt/Kanban badges. |
-| **Done checklists** (`done_checklists`) | Toggle item completion, change item status, add/delete comments, upload/delete attachments. |
+| **Done checklists** (`done_checklists`) | Toggle item completion and change item status. |
+| **Comment on checklist items** (`comment_checklists`) | Add comments to items/sections and delete own comments. |
+| **Attach files to checklists** (`attach_checklist_files`) | Upload files to items/sections and delete own attachments. |
 | **Edit checklists** (`edit_checklists`) | Create/edit checklist structure in the issue form, apply templates, reorder items, convert items to subtasks. |
 | **Manage checklist templates** (`manage_checklist_templates`) | Manage project templates, save issue checklist as a project template, manage project statuses and project checklist settings. |
 

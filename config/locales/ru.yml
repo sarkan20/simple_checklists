@@ -189,3 +189,6 @@ ru:
   text_simple_checklist_per_page_override_hint: "Пусто = наследовать глобальное (сейчас: %{val})."
   label_simple_checklist_unread_comments: "Новые комментарии"
   label_simple_checklist_unread_files: "Новые файлы"
+
+  permission_comment_checklists: "Комментировать пункты чек-листов"
+  permission_attach_checklist_files: "Прикреплять файлы к чек-листам"

@@ -189,3 +189,6 @@ uk:
   text_simple_checklist_per_page_override_hint: "Порожньо = успадковувати глобальне (зараз: %{val})."
   label_simple_checklist_unread_comments: "Нові коментарі"
   label_simple_checklist_unread_files: "Нові файли"
+
+  permission_comment_checklists: "Коментувати пункти чек-листів"
+  permission_attach_checklist_files: "Прикріплювати файли до чек-листів"

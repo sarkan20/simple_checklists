@@ -106,11 +106,16 @@
     </div>
 
     <% current_section_color = nil %>
+    <% in_section = false %>
     <% prev_tpl_id = nil %>
     <ul class="simple-checklist__list" id="simple-checklist-items">
       <% items.each_with_index do |item, item_idx| %>
         <% next_item = items[item_idx + 1] %>
         <% is_tpl_last = item.from_template? && (next_item.nil? || next_item.source_template_id != item.source_template_id) %>
+        <% if item.source_template_id != prev_tpl_id %>
+          <% current_section_color = nil %>
+          <% in_section = false %>
+        <% end %>
         <% if show_tpl_label && item.source_template_id.present? && item.source_template_id != prev_tpl_id %>
           <li class="sc-tpl-group-banner" data-template-banner="1">
             &#128203; <%= l(:label_simple_checklist_template_tag) %>: <strong><%= item.source_template&.name || "##{item.source_template_id}" %></strong>
@@ -118,6 +123,7 @@
         <% end %>
         <% prev_tpl_id = item.source_template_id %>
         <% if item.is_section? %>
+          <% in_section = true %>
           <% sla = section_sla_map[item.id] %>
           <% current_section_color = item.color.presence %>
           <% effective_color = current_section_color %>
@@ -125,7 +131,7 @@
           <% sla = nil %>
           <% effective_color = item.color.presence || current_section_color %>
         <% end %>
-        <li class="simple-checklist__item <%= item.is_section? ? 'is-section' : '' %> <%= item.is_done? ? 'is-done' : '' %> <%= show_tpl_label && item.from_template? ? 'is-from-template' : '' %> <%= show_tpl_label && is_tpl_last ? 'is-from-template-last' : '' %> <%= sla ? "is-sla-#{sla}" : '' %> <%= effective_color && sla.nil? ? 'has-color' : '' %> <%= !item.is_section? && current_section_color && item.color.blank? ? 'inherits-section-color' : '' %>"
+        <li class="simple-checklist__item <%= item.is_section? ? 'is-section' : '' %> <%= !item.is_section? && in_section ? 'is-in-section' : '' %> <%= item.is_done? ? 'is-done' : '' %> <%= show_tpl_label && item.from_template? ? 'is-from-template' : '' %> <%= show_tpl_label && is_tpl_last ? 'is-from-template-last' : '' %> <%= sla ? "is-sla-#{sla}" : '' %> <%= effective_color && sla.nil? ? 'has-color' : '' %> <%= !item.is_section? && current_section_color && item.color.blank? ? 'inherits-section-color' : '' %>"
             data-id="<%= item.id %>"
             data-section="<%= item.is_section? %>"
             data-done="<%= item.is_done? %>"
@@ -205,7 +211,7 @@
           <div class="sc-item-drawer" style="display:none;" data-active-tab="">
             <div class="sc-item-drawer__col" data-drawer-pane="comments" style="display:none;">
               <div class="sc-item-drawer__title"><%= l(:label_simple_checklist_comments) %></div>
-              <% if can_done %>
+              <% if local_assigns[:can_comment] %>
                 <div class="sc-item-drawer__form" style="margin-bottom: 6px;">
                   <input type="text"
                          class="sc-item-comment-input"
@@ -235,7 +241,7 @@
 
             <div class="sc-item-drawer__col" data-drawer-pane="files" style="display:none;">
               <div class="sc-item-drawer__title"><%= l(:label_simple_checklist_attachments) %></div>
-              <% if can_done %>
+              <% if local_assigns[:can_attach] %>
                 <div class="sc-item-drawer__form" style="margin-bottom: 6px;">
                   <input type="file"
                          class="sc-item-file-input"

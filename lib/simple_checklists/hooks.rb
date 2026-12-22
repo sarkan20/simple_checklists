@@ -17,6 +17,8 @@ module SimpleChecklists
       user = User.current
       can_view = user.allowed_to?(:view_checklists, issue.project) ||
                  user.allowed_to?(:done_checklists, issue.project) ||
+                 user.allowed_to?(:comment_checklists, issue.project) ||
+                 user.allowed_to?(:attach_checklist_files, issue.project) ||
                  user.allowed_to?(:edit_checklists, issue.project)
       return '' unless can_view
 
@@ -26,6 +28,8 @@ module SimpleChecklists
         locals: {
           issue: issue,
           can_done: user.allowed_to?(:done_checklists, issue.project) || user.allowed_to?(:edit_checklists, issue.project),
+          can_comment: user.allowed_to?(:comment_checklists, issue.project),
+          can_attach: user.allowed_to?(:attach_checklist_files, issue.project),
           can_edit: user.allowed_to?(:edit_checklists, issue.project),
           can_convert_subtask: user.allowed_to?(:edit_checklists, issue.project) &&
                                user.allowed_to?(:add_issues, issue.project) &&

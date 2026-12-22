@@ -4,7 +4,7 @@ Redmine::Plugin.register :simple_checklists do
   name 'Simple Checklists'
   author 'Ihor Poliakov'
   description 'Native Redmine 7.0+ Checklists PRO plugin with sections, drag & drop, progress sync, close guard, history, templates, filters, and REST API'
-  version '3.5.0'
+  version '3.6.0'
   url 'https://github.com/sarkan20/simple_checklists'
   requires_redmine version_or_higher: '6.0.0'
 
@@ -25,8 +25,10 @@ Redmine::Plugin.register :simple_checklists do
 
   project_module :simple_checklists do
     permission :view_checklists, { simple_checklists: [:index] }, read: true
-    permission :done_checklists, { simple_checklists: [:toggle, :change_status, :add_comment, :delete_comment, :upload_attachment, :delete_attachment] }
-    permission :edit_checklists, { simple_checklists: [:create, :update, :destroy, :reorder, :toggle, :change_status, :apply_template, :convert_to_subtask, :expand_to_subtasks, :add_comment, :delete_comment, :upload_attachment, :delete_attachment] }
+    permission :done_checklists, { simple_checklists: [:toggle, :change_status] }
+    permission :comment_checklists, { simple_checklists: [:add_comment, :delete_comment] }
+    permission :attach_checklist_files, { simple_checklists: [:upload_attachment, :delete_attachment] }
+    permission :edit_checklists, { simple_checklists: [:create, :update, :destroy, :reorder, :toggle, :change_status, :apply_template, :convert_to_subtask, :expand_to_subtasks] }
     permission :manage_checklist_templates, {
       simple_checklist_templates: [:index, :new, :create, :edit, :update, :destroy],
       simple_checklist_statuses: [:create, :update, :destroy, :update_bindings],
