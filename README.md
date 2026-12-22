@@ -47,4 +47,6 @@
 | `POST` | `/issues/:issue_id/simple_checklists/expand_to_subtasks.json` | Розгорнути чек-лист у дерево підзадач |
 
 ## Документація
+- [Посібник користувача (Українською)](docs/USER_GUIDE_UK.md) — детальна інструкція по всіх можливостях плагіна.
+- [User Guide (English)](docs/USER_GUIDE.md) — complete English user documentation.
 - [CHANGELOG.md](CHANGELOG.md) — історія версій та змін.
